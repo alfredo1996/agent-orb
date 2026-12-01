@@ -867,6 +867,9 @@ This puts Follow ahead of Explain: Explain is v0.6 and Share v0.7.
 ### Decision (owner, 2026-11-27, in chat): the Factory redesign mockup approved
 "Yes, approve it": `design/factory.html` (#90). The board is grouped by whose move it is (Ready for your ok, Blocked, Running); a cell with nothing to show stays empty; Needs you goes, its PRs into the groups and what is left running onto the Machine card; PRs on no issue, Machine and Budget become short side cards; the Map keeps its form and packs issues with no link. The content was not the complaint: nothing new is read (the board's `/api/links` read is the owner's call in the PR).
 
+### Decision (owner, 2026-12-01, in chat): the Home and project picker mockup approved
+"Yes, approve it": `design/home-project.html` (#128, #129). It answers the first two findings of the owner's review of the studio ("i'm getting lost inside the app"): the project a page shows was hidden and changed without a word, and Home was a card per project, most of them empty. The project picker moves from each page's header to the top bar, in the same place on every page, and the choice is kept in the browser; Home and Live show every project, so it reads "All projects" there, and picking a project opens that project's board (#128). Home lists what waits on you under its sentence, the worst first; a project gets a card only when an issue is in flight in it or a session is running in it now, cards are in name order, and every other project is one line in a fold at the foot (#129). The review's other three findings (no links out of Live, Ledger, Pipeline and Analysis; the menu's names; each page's own second-level controls) are not drawn.
+
 Earlier (v1.0): TypeScript everywhere, Fastify server; Neo4j Community + APOC with the server as its only client (replaced by SQLite on 2026-10-26, above); cost computed server-side from `pricing.json`.
 
 ---
