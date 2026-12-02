@@ -91,7 +91,7 @@ function cardOf(store: Store, content: ContentStore, live: LiveState, tz: string
   });
 
   // The sessions of the past 30 days on no issue: no branch that names one, and none the board reached an issue by. The newest few that ended are named, and every one still running, so none is lost to "N more".
-  // Running is what Live holds with no end: a session that never sent its end (it crashed, or ran before a restart) is one of the ended, or it would be named for 30 days. ponytail: a session that linked a PR of an issue long closed is counted here too.
+  // Running is what Live holds with no end: a session that never sent its end and is from before a restart is one of the ended, or it would be named for 30 days. ponytail: a session that linked a PR of an issue long closed is counted here too.
   const reached = new Set(reach.reaches.map((r) => r.id));
   const none: { id: string; branch: string | null; at: number }[] = [];
   let count = 0;
