@@ -181,7 +181,7 @@ describe('what the App and Factory write back into the hash (#106)', () => {
 });
 
 // #128: the picker is in the top bar. What it shows on each page, how its list is ordered, and the choice kept in the browser, all pure.
-import { groupProjects, loadChoice, openBoard, parseChoice, pickerOf, saveChoice, serializeChoice, startChoice } from '../src/project-choice.ts';
+import { adoptChoice, askCards, groupProjects, loadChoice, openBoard, parseChoice, pickAction, pickerOf, saveChoice, serializeChoice } from '../src/project-choice.ts';
 
 const store = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
@@ -208,11 +208,12 @@ describe('the choice kept in the browser (#128)', () => {
     expect(() => saveChoice({ all: false, single: 'a' }, throwing)).not.toThrow();
     expect(loadChoice(undefined)).toEqual(FIRST);
   });
-  it('a hash that names a project wins over the stored one; a hash with none gives the stored one', () => {
-    const stored = { all: false, single: 'docs-site' };
-    expect(startChoice('#/factory?project=mobile-app', stored)).toEqual({ all: false, single: 'mobile-app' });
-    expect(startChoice('#/ledger?project=mobile-app&all=1', stored)).toEqual({ all: true, single: 'mobile-app' });
-    for (const h of ['', '#/factory', '#/live', '#/factory?view=map']) expect(startChoice(h, stored), h).toEqual(stored);
+  it('a hash that names a project wins over the one held; a hash with none keeps it, whether it has a query or not', () => {
+    const held = { all: false, single: 'docs-site' };
+    expect(adoptChoice('#/factory?project=mobile-app', held)).toEqual({ all: false, single: 'mobile-app' });
+    expect(adoptChoice('#/factory?project=x', held)).toEqual({ all: false, single: 'x' });
+    expect(adoptChoice('#/ledger?project=x&all=1', held)).toEqual({ all: true, single: 'x' });
+    for (const h of ['', '#/factory', '#/live', '#/factory?view=map', '#/issue?issue=4', '#/factory?milestone=v1&view=map', '#/ledger?all=1']) expect(adoptChoice(h, held), h).toEqual(held);
   });
 });
 
@@ -264,5 +265,33 @@ describe('the picker\'s list (#128)', () => {
     expect(groupProjects(undefined, undefined, 'docs-site')).toEqual([{ names: ['docs-site'] }]);
     expect(groupProjects(undefined, undefined, '')).toEqual([]);
     expect(groupProjects(['a'], undefined, 'z').flatMap((g) => g.names)).toContain('z');
+  });
+});
+
+// F1, F3, F4 of #128's review: what a pick does, whether the card names are asked for, and the hash adopted, as the pure functions App runs.
+describe('what a pick does (#128)', () => {
+  const at = (view: Parameters<typeof pickerOf>[0], canAll = false) => pickerOf(view, canAll, FIRST, PROJECTS);
+  it('on Home, Live and the issue page a pick of a project opens that project\'s board, and does not set the choice', () => {
+    for (const view of ['home', 'live', 'issue'] as const) expect(pickAction(at(view), 'docs-site'), view).toEqual({ open: openBoard('docs-site') });
+  });
+  it('"All projects" picked where it is already shown (Home, Live) does nothing; the issue page never offers it', () => {
+    for (const view of ['home', 'live', 'issue'] as const) expect(pickAction(at(view), ''), view).toBeUndefined();
+  });
+  it('on every other page a pick sets the choice, "All projects" included', () => {
+    for (const [view, canAll] of [['ledger', true], ['ledger', false], ['pipeline', false], ['factory', false], ['analysis', false]] as const) {
+      expect(pickAction(at(view, canAll), 'docs-site'), view).toEqual({ set: 'docs-site' });
+      expect(pickAction(at(view, canAll), ''), view).toEqual({ set: '' });
+    }
+  });
+});
+
+describe('when the App asks for the card names (#128)', () => {
+  it('off Home while they are unknown, whatever the page was when it started', () => {
+    for (const view of ['live', 'ledger', 'pipeline', 'factory', 'analysis', 'issue'] as const) expect(askCards(view, undefined), view).toBe(true);
+  });
+  it('never on Home (Home reports its own), and never again once they are known', () => {
+    expect(askCards('home', undefined)).toBe(false);
+    for (const view of ['home', 'live', 'factory'] as const) expect(askCards(view, ['a']), view).toBe(false);
+    expect(askCards('factory', [])).toBe(false); // no card at all is an answer too
   });
 });

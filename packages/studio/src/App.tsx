@@ -8,7 +8,7 @@ import { Ledger } from './Ledger.tsx';
 import { Live, type Session } from './Live.tsx';
 import { lastEventOf, shown } from './live-cards.ts';
 import { Pipeline } from './Pipeline.tsx';
-import { choose, groupProjects, loadChoice, openBoard, pickerOf, readChoice, readIssue, readSession, routedHash, saveChoice, startChoice } from './project-choice.ts';
+import { adoptChoice, askCards, choose, groupProjects, loadChoice, pickAction, pickerOf, readIssue, readSession, routedHash, saveChoice } from './project-choice.ts';
 
 // The studio's frame and routes, and the one /stream every view shares.
 
@@ -48,11 +48,11 @@ const CHOSEN = (path: string) => path in ROUTES && path !== '#/home' && path !==
 function useRoute() {
   const route = () => ({ view: (ROUTES[location.hash.split('?')[0] as keyof typeof ROUTES] ?? 'home') as View, hash: location.hash });
   const [{ view, hash }, setRoute] = useState(route);
-  const [choice, setChoice] = useState(() => startChoice(location.hash, loadChoice())); // a link that names a project wins over the one kept in this browser
+  const [choice, setChoice] = useState(() => adoptChoice(location.hash, loadChoice())); // a link that names a project wins over the one kept in this browser
   useEffect(() => {
     const on = () => {
       setRoute(route());
-      if (location.hash.includes('?')) setChoice(readChoice(location.hash));
+      setChoice((c) => adoptChoice(location.hash, c)); // a query with no project keeps the choice, as at the start
     };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
@@ -84,22 +84,25 @@ function useProjectList(view: View) {
 }
 
 /**
- * The names of the projects with a card on Home, for the picker's first group. Home reports them each time its read answers; when the studio opens on another page this asks once.
- * ponytail: one heavy /api/home read per studio load off Home. Upgrade: a flag on /api/projects, once the server keeps Home's answer per project. A failed read leaves the flat list.
+ * The names of the projects with a card on Home, for the picker's first group. Home reports them each time its read answers; off Home this asks until it has an answer, and then never again.
+ * ponytail: one heavy /api/home read per page shown off Home until the names are known (one per studio load once they are). Upgrade: a flag on /api/projects, once the server keeps Home's answer per project. A failed read leaves the flat list.
  */
 function useCards(view: View) {
   const [cards, setCards] = useState<string[]>();
   useEffect(() => {
-    if (view === 'home') return;
+    if (!askCards(view, cards)) return;
     let live = true;
     fetch(`/api/home?${new URLSearchParams({ tz: tz() })}`)
       .then((r) => (r.ok ? (r.json() as Promise<{ projects: { name: string }[] }>) : Promise.reject(new Error(String(r.status)))))
       .then((d) => live && setCards((c) => c ?? d.projects.map((p) => p.name)))
       .catch(() => {});
     return () => { live = false; };
-  }, []);
+  }, [view, !!cards]); // leaving Home before its first read answers asks here instead
   return [cards, setCards] as const;
 }
+
+/** Runs what a pick does: opens a board, or sets the choice. */
+const runPick = (act: ReturnType<typeof pickAction>, pick: (name: string) => void) => (act && 'open' in act ? void (location.hash = act.open) : act && pick(act.set));
 
 function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
@@ -138,7 +141,7 @@ export function App() {
     <div className="frame">
       <header className="topbar">
         <div className="brand"><span className="orb" aria-hidden="true" />agent-orb</div>
-        <ProjectSelect picker={picker} groups={groupProjects(projects, cards, picker.value)} onPick={(name) => (picker.opens ? name && (location.hash = openBoard(name)) : pick(name))} />
+        <ProjectSelect picker={picker} groups={groupProjects(projects, cards, picker.value)} onPick={(name) => runPick(pickAction(picker, name), pick)} />
         <nav aria-label="Views" id="views" className={menu ? 'open' : undefined}>
           <a href="#/" aria-current={view === 'home' ? 'page' : undefined}>Home</a>
           <a href="#/live" aria-current={view === 'live' ? 'page' : undefined}>Live{running.length > 0 && <span className="count" aria-label={`${running.length} running`}>{running.length}</span>}</a>

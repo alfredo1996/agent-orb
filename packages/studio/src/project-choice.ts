@@ -140,5 +140,17 @@ export function saveChoice(c: Choice, storage: Storage | undefined = store()) {
   }
 }
 
-/** The choice the studio opens on: the hash's when it names a project (a link wins), else the one kept in this browser. */
-export const startChoice = (hash: string, stored: Choice): Choice => (readChoice(hash).single ? readChoice(hash) : stored);
+/**
+ * The choice after a hash arrives, at the start and on every hash change: the hash's when it names a project (a link wins), else the one held. A query with no project (`?view=map`, `?issue=4`)
+ * is not a choice, so it never wipes the one held.
+ */
+export const adoptChoice = (hash: string, held: Choice): Choice => (readChoice(hash).single ? readChoice(hash) : held);
+
+/** What a pick on the top bar does: open a board (`open`, a hash), set the choice (`set`, '' is "All projects"), or nothing. "All projects" where a pick opens a board is already what is shown. */
+export function pickAction(picker: Picker, name: string): { open: string } | { set: string } | undefined {
+  if (!picker.opens) return { set: name };
+  return name ? { open: openBoard(name) } : undefined;
+}
+
+/** Whether the App asks /api/home for the names of the cards: off Home, until they are known. Home reports its own, and once they are known the App never asks again. */
+export const askCards = (view: RouteView, cards: string[] | undefined) => view !== 'home' && !cards;
