@@ -95,7 +95,7 @@ nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--acce
 nav .count { font: 500 12px/1 var(--mono); padding: 3px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
 .topbar .menu { display: none; }
 /* The project picker (#128), right of the brand, the same on every page */
-.proj { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding-left: 20px; border-left: 1px solid var(--border); }
+.proj { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 0; padding-left: 20px; border-left: 1px solid var(--border); }
 .proj > span { font-size: 13px; color: var(--muted); }
 .proj select { width: 200px; font-weight: 600; text-overflow: ellipsis; }
 .proj.all select { font-weight: 500; }
@@ -188,11 +188,14 @@ tr:last-child td { border-bottom: 0; }
 
 
 
-/* Below 1100px the picker takes its own line under the bar; on a phone its select fills the row, a 44px target */
+/* Below 1100px the picker takes its own line under the bar; on a phone its select fills the row, a 44px target. Only the picker wraps: the connection has a flex basis of 0 here, so it never forces one.
+   Arithmetic (measured in Chrome, test/topbar-width.spec.ts): above 1100px the row is 2*20 padding + brand 110 + picker 270 (label 41, gap 8, 21 left, select 200) + links 442 + connection 96 + 3 gaps of 24 = 1030,
+   71px under the 1101px frame, so the host gives way first and the select keeps its 200px. At 320px a phone's row is 288 - brand 110 - Menu 66 - 2 gaps of 12 = 88px for the connection. */
 @container (max-width: 1100px) {
   .topbar { flex-wrap: wrap; row-gap: 0; }
   .brand { min-height: 56px; }
   .proj { order: 9; flex: 1 1 100%; padding: 0 0 10px; border-left: 0; }
+  .conn { flex: 1 1 0; justify-content: flex-end; } /* a basis of 0: the connection takes what the row leaves and never forces a wrap, so only the picker has a line of its own */
   .proj select { flex: 0 1 320px; width: auto; }
 }
 @container (max-width: 720px) {
