@@ -106,6 +106,23 @@ describe('the choice carried across views', () => {
   });
 });
 
+describe('a project picked once is the one every view reads (#128, was #101)', () => {
+  // No page draws a picker now, so the pick shows where each page says what it is reading: the loading line names the project. Patterns and Reports name none in their markup; top-bar-wiring.spec.ts reads their requests.
+  const picked: Choice = { all: false, single: 'docs-site' };
+  const reading = (el: ReturnType<typeof createElement>, c: Choice) => [...page(el, c).matchAll(/Reading [^<]*…/g)].map((m) => m[0]);
+
+  it('Totals, Trends and Worth read the picked project, and the Pipeline too', () => {
+    expect(reading(createElement(Ledger), picked)).toEqual(['Reading the last 7 days for docs-site…', 'Reading the last 12 weeks for docs-site…', expect.stringMatching(/^Reading the PRs merged in .* for docs-site…$/)]);
+    expect(reading(createElement(Pipeline, { now: 0 }), picked)).toEqual(['Reading who delegated to whom in docs-site…']);
+  });
+
+  it('the same pages with no pick read the first project (Totals: all of them), so the pick above is what moved them', () => {
+    expect(reading(createElement(Ledger), FIRST)).toEqual([expect.stringMatching(/^Reading the last 7 days/), 'Reading the last 12 weeks for mobile-app…', expect.stringMatching(/ for mobile-app…$/)]);
+    expect(reading(createElement(Ledger), FIRST)[0]).not.toContain('docs-site');
+    expect(reading(createElement(Pipeline, { now: 0 }), FIRST)).toEqual(['Reading who delegated to whom in mobile-app…']);
+  });
+});
+
 describe('the choice in the URL hash', () => {
   it('survives a reload: what choiceQuery writes, readChoice reads back', () => {
     for (const c of [FIRST, { all: false, single: 'docs-site' }, { all: true, single: 'docs-site' }, { all: false, single: 'a b&c=d?e' }]) {

@@ -1,8 +1,10 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
+import { Analysis } from '../src/Analysis.tsx';
 import { Home } from '../src/Home.tsx';
 import { Ledger } from '../src/Ledger.tsx';
+import { Patterns } from '../src/Patterns.tsx';
 
 // What the pages tell the top bar (#128), through the two effects that do it. The studio has no DOM, so React's hooks are replaced as in since-home.spec.ts: state kept between calls, an effect run
 // when its deps change and cleaned up before it runs again or when the page leaves. useContext gives a project context whose two reporters are spies.
@@ -153,5 +155,30 @@ describe('a pick on the top bar', () => {
     select.onPick('docs-site');
     expect(location.hash).toBe('#/factory');
     expect(again().picker.value).toBe('docs-site');
+  });
+});
+
+// Patterns and Reports name no project in their markup, so the pick shows in what they ask the server for.
+describe('a project picked once is the one Patterns and Reports ask about (#128)', () => {
+  const asked = (page: () => ReactElement, choice: { all: boolean; single: string }) => {
+    h.slots = [];
+    h.ctx = { projects: ['mobile-app', 'docs-site'], choice, pick: () => {} };
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), { ok: true, status: 200, json: async () => [] }));
+    render(page);
+    return urls;
+  };
+  // Analysis returns Patterns and Reports as elements; Reports is the one on show (hidden false), and is called as the function it is.
+  const reports = () => {
+    const el = find(Analysis({ initial: 'reports' }) as ReactElement, (p) => p.hidden === false)!;
+    return (el.type as (p: unknown) => ReactElement)(el.props);
+  };
+  it('Patterns asks for the picked project\'s history', () => {
+    expect(asked(() => Patterns({ views: null, hidden: false }) as ReactElement, { all: false, single: 'docs-site' })).toEqual(['/api/patterns?project=docs-site']);
+    expect(asked(() => Patterns({ views: null, hidden: false }) as ReactElement, { all: true, single: '' })).toEqual(['/api/patterns?project=mobile-app']); // none picked: the first
+  });
+  it('Reports ask for the picked project\'s sessions', () => {
+    expect(asked(reports, { all: false, single: 'docs-site' })).toContain('/api/sessions?project=docs-site');
+    expect(asked(reports, { all: true, single: '' })).toContain('/api/sessions?project=mobile-app');
   });
 });
