@@ -1,30 +1,33 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { freshness } from './live-cards.ts';
-import { FIRST, shown, type Choice } from './project-choice.ts';
+import { FIRST, shown, type Choice, type Picker } from './project-choice.ts';
 
 // The page kit (design/library.html, PROJECT.md §15): the pieces every page repeats. Pieces arrive with the first page that uses them.
 
 /**
  * Every page's header, one shape (#101, design/v0.3-readable.html, the Header board). Row 1: the title and a line saying what the view answers (a string is one line, cut with
- * "…" and whole as its title; a node is the page's own and may wrap). Row 2, for a page with views: the switch on the left, the pickers on the right, project then period, in
+ * "…" and whole as its title; a node is the page's own and may wrap). Row 2, for a page with views: the switch on the left, the period on the right (the project is in the top bar, #128), in
  * slots of a fixed width. The slots are always there, so the first card starts at the same height on every view.
  */
-export function PageHeader({ title, sub, views, project, period }: { title: string; sub?: ReactNode; views?: ReactNode; project?: ReactNode; period?: ReactNode }) {
+export function PageHeader({ title, sub, views, period }: { title: string; sub?: ReactNode; views?: ReactNode; period?: ReactNode }) {
   return (
     <div className="pagehead">
       <div className="ph-1"><h1>{title}</h1>{sub && (typeof sub === 'string' ? <div className="sub line" title={sub}>{sub}</div> : <div className="sub">{sub}</div>)}</div>
       {views && (
         <div className="ph-2">
           <div className="ph-views">{views}</div>
-          <div className="ph-pick"><div className="ph-project">{project}</div><div className="ph-period">{period}</div></div>
+          <div className="ph-pick"><div className="ph-period">{period}</div></div>
         </div>
       )}
     </div>
   );
 }
 
-/** What the project picker reads and writes; App.tsx holds it once, above the views. `projects` is undefined until the list has loaded. */
-export type Projects = { projects?: string[]; choice: Choice; pick: (name: string) => void };
+/**
+ * What the project picker reads and writes; App.tsx holds it once, above the views. `projects` is undefined until the list has loaded.
+ * `setCards`: Home reports the names of its cards each time its read answers. `setCanAll`: Ledger says whether the tab on show can show every project. Both are for the top bar.
+ */
+export type Projects = { projects?: string[]; choice: Choice; pick: (name: string) => void; setCards?: (names: string[]) => void; setCanAll?: (canAll: boolean) => void };
 export const ProjectContext = createContext<Projects>({ choice: FIRST, pick: () => {} });
 
 /** The project a view shows ('' is all of them) and the list to choose from. `one`: the view needs a single project, so it never shows all. */
@@ -38,16 +41,17 @@ export function Loading({ children }: { children: ReactNode }) {
   return <div className="empty loading" role="status"><span className="spin" aria-hidden="true" />{children}</div>;
 }
 
-/** The header's project slot: the one picker of the page, the same list on every view; "All projects" only where the view can show it. */
-export function ProjectSelect({ one }: { one: boolean }) {
-  const { projects, choice, pick } = useContext(ProjectContext);
-  const value = shown(choice, one, projects);
-  const names = projects ?? (value ? [value] : []); // before the list loads, the URL's project is the one option
+/** The top bar's project picker (#128): one on every page; what it reads and offers is `pickerOf`'s, its list is `groupProjects`'. */
+export function ProjectSelect({ picker, groups, onPick }: { picker: Picker; groups: { label?: string; names: string[] }[]; onPick: (name: string) => void }) {
+  const options = (names: string[]) => names.map((p) => <option key={p} value={p}>{p}</option>);
   return (
-    <select aria-label="Project" value={value} disabled={one && !names.length} onChange={(e) => pick(e.target.value)}>
-      {!one && <option value="">All projects</option>}
-      {names.map((p) => <option key={p} value={p}>{p}</option>)}
-    </select>
+    <label className={picker.value ? 'proj' : 'proj all'}>
+      <span>Project</span>
+      <select aria-label="Project" value={picker.value} disabled={!picker.all && !groups.length} onChange={(e) => onPick(e.target.value)}>
+        {picker.all && <option value="">All projects</option>}
+        {groups.map((g) => (g.label ? <optgroup key={g.label} label={g.label}>{options(g.names)}</optgroup> : options(g.names)))}
+      </select>
+    </label>
   );
 }
 

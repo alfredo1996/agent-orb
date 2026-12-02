@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { modelOption } from './analysis-format.ts';
 import { tokens, usd } from './format.ts';
-import { Explain, Loading, PageHeader, PeriodSelect, ProjectSelect, Seg, useProject, useReveal } from './kit.tsx';
+import { Explain, Loading, PageHeader, PeriodSelect, Seg, useProject, useReveal } from './kit.tsx';
 import { rangeOf } from './ledger-math.ts';
 import { Patterns } from './Patterns.tsx';
 
@@ -113,7 +113,7 @@ function Reports({ views, hidden }: { views: ReactNode; hidden: boolean }) {
   const reason = noKey ? 'Add an API key to estimate' : reads && !reads.sessions ? 'No sessions in this period.' : "Counts the input with the API's token counter; nothing is generated.";
   return (
     <main className="analysis" hidden={hidden}>
-      <PageHeader title="Analysis" sub="Claude reads a week and suggests what to change" views={views} project={<ProjectSelect one />}
+      <PageHeader title="Analysis" sub="Claude reads a week and suggests what to change" views={views}
         period={<PeriodSelect value={period} onChange={setPeriod} options={[['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['session', 'One session']]} />} />
       {error && <div className="note bad"><b>{error}</b></div>}
 

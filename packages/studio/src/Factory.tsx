@@ -6,7 +6,7 @@ import { MapBand, mapReading, type LinksData } from './FactoryMap.tsx';
 import { plural, usd } from './format.ts';
 import { trapTab, usePhone } from './History.tsx';
 import { Progress, Row as HomeRowView } from './Home.tsx';
-import { Loading, PageHeader, ProjectSelect, Reading, Seg, useProject, type Said } from './kit.tsx';
+import { Loading, PageHeader, Reading, Seg, useProject, type Said } from './kit.tsx';
 import type { Session } from './Live.tsx';
 import { factoryHash, readChoice, readFactory } from './project-choice.ts';
 
@@ -694,7 +694,7 @@ export function Factory({ now, sessions = NO_SESSIONS }: { now: number; sessions
   return (
     <main className="factory">
       <PageHeader title="Factory" sub={view === 'map' ? "How this milestone's issues touch each other" : "What's blocked, what's ready, and what's left running"}
-        views={<><Seg value={view} onChange={setView} label="Factory view" options={[['board', 'Board'], ['map', 'Map']]} />{shown && <Asof readAt={shown.readAt} now={now} />}</>} project={<ProjectSelect one />}
+        views={<><Seg value={view} onChange={setView} label="Factory view" options={[['board', 'Board'], ['map', 'Map']]} />{shown && <Asof readAt={shown.readAt} now={now} />}</>}
         period={<MilestoneSelect milestones={last?.milestones ?? []} value={milestone ?? last?.milestone ?? null} onChange={(m) => setChosen({ project, milestone: m })} />} />
       {error && <div className="empty"><b>Factory could not load.</b><span>{error}</span></div>}
       {projects?.length === 0 && <div className="empty"><b>Nothing recorded yet.</b><span>Factory starts when a session runs with the agent-orb plugin.</span></div>}

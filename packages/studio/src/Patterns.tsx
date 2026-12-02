@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { plural } from './format.ts';
-import { Explain, Figures, Loading, PageHeader, PeriodSelect, ProjectSelect, Reading, useProject, withCode } from './kit.tsx';
+import { Explain, Figures, Loading, PageHeader, PeriodSelect, Reading, useProject, withCode } from './kit.tsx';
 import { claimsStat, figures, foldedLine, foldRepeats, kindRows, patternsReading, repeatCount, repeatText, type PatternsData } from './patterns-math.ts';
 
 // The Analysis page's first view (v0.3 slice 3, #45), drawn as approved in design/v0.3-worth-truth.html, from GET /api/patterns: what keeps failing
@@ -33,7 +33,7 @@ export function Patterns({ views, hidden }: { views: ReactNode; hidden: boolean 
   const data = state?.project === project ? state.data : undefined;
   return (
     <main className="patterns" hidden={hidden}>
-      <PageHeader title="Analysis" sub="What keeps failing, and the rule to stop it" views={views} project={<ProjectSelect one />}
+      <PageHeader title="Analysis" sub="What keeps failing, and the rule to stop it" views={views}
         period={<PeriodSelect value="all" onChange={() => {}} options={[['all', 'Whole history']]} />} />
       {projects?.length === 0
         ? <div className="empty"><b>Nothing recorded yet.</b><span>Patterns start when a session runs with the agent-orb plugin.</span></div>

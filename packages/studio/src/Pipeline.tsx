@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { duration, modelLabel, tokens, usd } from './format.ts';
 import { rangeOf } from './ledger-math.ts';
 import { edgeLabel, edgePath, edgeWidth, isStall, layoutRoles, NODE, ownSpans, recentFirst, roleText, typeText } from './pipeline-layout.ts';
-import { Explain, Loading, PageHeader, PeriodSelect, ProjectSelect, Seg, useProject, useReveal } from './kit.tsx';
+import { Explain, Loading, PageHeader, PeriodSelect, Seg, useProject, useReveal } from './kit.tsx';
 import { Skills } from './Skills.tsx';
 
 // The Pipeline (PROJECT.md §8.3), drawn as approved in design/pages.html, from /api/pipeline and /api/lanes.
@@ -78,7 +78,7 @@ export function Pipeline({ now }: { now: number }) {
   return (
     <main className="pipeline">
       <PageHeader title="Pipeline" sub={view === 'roles' ? 'Who delegates to whom, and what each role costs' : 'Which skills ran, and which never did'}
-        views={<Seg value={view} onChange={setView} label="Pipeline view" options={[['roles', 'Roles'], ['skills', 'Skills']]} />} project={<ProjectSelect one />}
+        views={<Seg value={view} onChange={setView} label="Pipeline view" options={[['roles', 'Roles'], ['skills', 'Skills']]} />}
         period={<PeriodSelect value={scope} onChange={setScope} options={[['week', 'Last 7 days'], ['day', 'Today'], ['session', 'One session']]} />} />
       {/* below the header, not in it: the header is the same shape whatever the period, and this one is only there for a single session */}
       {scope === 'session' && (

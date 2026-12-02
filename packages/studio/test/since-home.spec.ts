@@ -15,6 +15,7 @@ vi.mock('react', async (orig) => {
       return [h.slots[k], (v: unknown) => void (h.slots[k] = typeof v === 'function' ? (v as (x: unknown) => unknown)(h.slots[k]) : v)];
     },
     useEffect: (fn: () => unknown, deps?: unknown[]) => void h.queued.push({ n: h.e++, fn, deps }),
+    useContext: () => ({}), // Home reports its cards to the top bar through the project context (#128): none here
   };
 });
 

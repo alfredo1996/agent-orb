@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useBars } from './bars.ts';
 import { duration, modelLabel, plural, tokens, usd } from './format.ts';
-import { Figures, Loading, PageHeader, PeriodSelect, ProjectSelect, Reading, Seg, useProject } from './kit.tsx';
+import { Figures, Loading, PageHeader, PeriodSelect, ProjectContext, Reading, Seg, useProject } from './kit.tsx';
 import { bucketLabel, busiest, FAILED_USUAL, families, fillDays, niceMax, rangeOf, roundedTop, stackSegments, type Bucket, type Family, type Unit } from './ledger-math.ts';
 import { totalsFigures, totalsReading, type Range, type Sums, type Totals as TotalsData } from './totals-math.ts';
 import { Trends } from './Trends.tsx';
@@ -29,6 +29,11 @@ const TOKENS_PER_FILE_BAD = 500_000;
 
 export function Ledger() {
   const [view, setView] = useState<'totals' | 'trends' | 'worth'>('totals');
+  const { setCanAll } = useContext(ProjectContext);
+  useEffect(() => {
+    setCanAll?.(view === 'totals'); // the top bar offers "All projects" on Totals only
+    return () => setCanAll?.(true); // Ledger opens on Totals
+  }, [view]);
   const views = <Seg value={view} onChange={setView} label="Ledger view" options={[['totals', 'Totals'], ['trends', 'Trends'], ['worth', 'Worth']]} />;
   // All three stay mounted, the others hidden: switching keeps each one's range, unit, project and month, and a hidden one loads and polls nothing.
   return (
@@ -83,7 +88,7 @@ function Totals({ views, hidden }: { views: ReactNode; hidden: boolean }) {
   const t = fresh?.totals;
   return (
     <main className="ledger" hidden={hidden}>
-      <PageHeader title="Ledger" sub="What your agents used, and what it would cost" views={views} project={<ProjectSelect one={false} />}
+      <PageHeader title="Ledger" sub="What your agents used, and what it would cost" views={views}
         period={<PeriodSelect value={range} onChange={setRange} options={[['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']]} />} />
 
       {error && <div className="empty"><b>The Ledger could not load.</b><span>{error}</span></div>}

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { Explain, Figure, Loading, PageHeader, ProjectSelect, Reading, Seg, useProject } from './kit.tsx';
+import { Explain, Figure, Loading, PageHeader, Reading, Seg, useProject } from './kit.tsx';
 import { monthName } from './trends-math.ts';
 import {
   CUT_NAMES, cutText, firstRows, hours, monthKey, monthLong, monthTitle, parseCut, parseHours, parsePlan, parseRate, parseSizesForm, prsHint, SIZE_NAMES, stepMonth,
@@ -88,7 +88,7 @@ export function Worth({ views, hidden }: { views: ReactNode; hidden: boolean }) 
 
   return (
     <main className="ledger worth" hidden={hidden}>
-      <PageHeader title="Ledger" sub="What the agents saved you, and what you paid" views={views} project={<ProjectSelect one />}
+      <PageHeader title="Ledger" sub="What the agents saved you, and what you paid" views={views}
         period={
           <span className="monthnav" role="group" aria-label="Period">
             <button type="button" className="btn" aria-label="Previous Month" onClick={() => step(-1)}>‹</button>

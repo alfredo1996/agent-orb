@@ -18,7 +18,7 @@ const mainsOf = (html: string) => html.split('<main ').slice(1).map((m) => `<mai
 /** The header's slots in the order they sit in the markup. */
 const slots = (html: string) => {
   const head = html.slice(html.indexOf('class="pagehead"'), html.indexOf('class="ph-period"') + 20);
-  return [...head.matchAll(/<h1>|class="sub[ "]|class="ph-(views|project|period)"/g)].map((m) => (m[0] === '<h1>' ? 'title' : m[0].startsWith('class="sub') ? 'sub' : m[1]));
+  return [...head.matchAll(/<h1>|class="sub[ "]|class="ph-(views|period)"/g)].map((m) => (m[0] === '<h1>' ? 'title' : m[0].startsWith('class="sub') ? 'sub' : m[1]));
 };
 const options = (main: string, label: string) => {
   const select = new RegExp(`<select aria-label="${label}"[^>]*>(.*?)</select>`, 's').exec(main)?.[1] ?? '';
@@ -30,10 +30,14 @@ describe('the header is one shape on every view', () => {
   const reports = mainsOf(page(createElement(Analysis, { initial: 'reports' })));
   const pipeline = mainsOf(page(createElement(Pipeline, { now: 0 })));
 
-  it('Totals, Trends, Worth, Patterns, Reports and the Pipeline render the same slots in the same order: title, sub, views, project, period', () => {
+  it('Totals, Trends, Worth, Patterns, Reports and the Pipeline render the same slots in the same order: title, sub, views, period (the project is in the top bar, #128)', () => {
     const all = [...ledger, ...reports, ...pipeline];
     expect(all).toHaveLength(6);
-    for (const main of all) expect(slots(main)).toEqual(['title', 'sub', 'views', 'project', 'period']);
+    for (const main of all) expect(slots(main)).toEqual(['title', 'sub', 'views', 'period']);
+  });
+
+  it('no page draws a project picker of its own (#128)', () => {
+    for (const main of [...ledger, ...reports, ...pipeline]) expect(main).not.toMatch(/aria-label="Project"|ph-project/);
   });
 
   it('the switch names its page, and sits in the same slot as the pickers do: the page title comes from the page, the views from the switch', () => {
@@ -75,38 +79,13 @@ describe('the header is one shape on every view', () => {
     expect(slots(analysis!)).toEqual(slots(patterns!));
   });
 
-  it('a page with no views has the title and its line and no second row; one with views always has all three slots, even with nothing in them', () => {
+  it('a page with no views has the title and its line and no second row; one with views always has all its slots, even with nothing in them', () => {
     expect(renderToStaticMarkup(createElement(PageHeader, { title: 'Live', sub: 'x' }))).not.toContain('ph-2');
-    expect(slots(renderToStaticMarkup(createElement(PageHeader, { title: 'Ledger', sub: 'x', views: createElement('i') })))).toEqual(['title', 'sub', 'views', 'project', 'period']);
+    expect(slots(renderToStaticMarkup(createElement(PageHeader, { title: 'Ledger', sub: 'x', views: createElement('i') })))).toEqual(['title', 'sub', 'views', 'period']);
   });
 });
 
-describe('one project picker per page, the choice carried across views', () => {
-  const ledger = (choice: Choice) => mainsOf(page(createElement(Ledger), choice));
-  const reports = (choice: Choice) => mainsOf(page(createElement(Analysis, { initial: 'reports' }), choice));
-
-  it('a view needing one project never offers "All projects"; Totals does', () => {
-    const [totals, trends, worth] = ledger(FIRST);
-    expect(options(totals!, 'Project')).toEqual([['', true], ['mobile-app', false], ['docs-site', false], ['field-notes', false]]);
-    for (const main of [trends!, worth!, ...reports(FIRST), ...mainsOf(page(createElement(Pipeline, { now: 0 })))]) {
-      expect(main).not.toContain('All projects');
-      expect(options(main, 'Project').map((o) => o[0])).toEqual(PROJECTS);
-    }
-  });
-
-  it('with "All projects" chosen, a view needing one shows the first project, and Totals still shows All', () => {
-    const [totals, trends] = ledger(FIRST);
-    expect(options(trends!, 'Project')[0]).toEqual(['mobile-app', true]);
-    expect(options(totals!, 'Project')[0]).toEqual(['', true]);
-  });
-
-  it('a project picked once is the one every view shows: Totals, Trends, Worth, Patterns and Reports read the same pick', () => {
-    const picked: Choice = { all: false, single: 'docs-site' };
-    for (const main of [...ledger(picked), ...reports(picked)]) {
-      expect(options(main, 'Project').find((o) => o[1])?.[0]).toBe('docs-site');
-    }
-  });
-
+describe('the choice carried across views', () => {
   it('Totals -> Trends -> Totals brings "All projects" back; a project picked on the way is kept instead', () => {
     let c = FIRST;
     expect(shown(c, false, PROJECTS)).toBe(''); // Totals
@@ -198,5 +177,92 @@ describe('what the App and Factory write back into the hash (#106)', () => {
     expect(factoryHash('#/factory?project=mobile-app', 'map', picked, 'mobile-app')).toBe('#/factory?project=mobile-app&view=map&milestone=v2.3+Offline');
     expect(factoryHash(MAP, 'board', undefined, 'mobile-app')).toBe('#/factory?project=mobile-app');
     expect(factoryHash('#/factory?project=docs-site&view=map&milestone=v2.3+Offline', 'map', picked, 'docs-site')).toBe('#/factory?project=docs-site&view=map'); // picked in another project
+  });
+});
+
+// #128: the picker is in the top bar. What it shows on each page, how its list is ordered, and the choice kept in the browser, all pure.
+import { groupProjects, loadChoice, openBoard, parseChoice, pickerOf, saveChoice, serializeChoice, startChoice } from '../src/project-choice.ts';
+
+const store = (init: Record<string, string> = {}) => {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m } as unknown as Storage & { m: Map<string, string> };
+};
+const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } } as unknown as Storage;
+
+describe('the choice kept in the browser (#128)', () => {
+  it('a valid choice round-trips', () => {
+    for (const c of [FIRST, { all: false, single: 'docs-site' }, { all: true, single: 'docs-site' }, { all: false, single: 'a b&c' }]) expect(parseChoice(serializeChoice(c))).toEqual(c);
+  });
+  it('null, garbage and the wrong shape give the first choice', () => {
+    for (const bad of [null, undefined, '', 'nope', '[]', 'null', '42', '"x"', '{"all":"yes","single":"a"}', '{"all":true,"single":4}', '{"all":true}', '{"all":false,"single":""}']) expect(parseChoice(bad), String(bad)).toEqual(FIRST);
+  });
+  it('is stored under orb.project, and loaded back', () => {
+    const s = store();
+    saveChoice({ all: false, single: 'docs-site' }, s);
+    expect(s.m.get('orb.project')).toBe('{"all":false,"single":"docs-site"}');
+    expect(loadChoice(s)).toEqual({ all: false, single: 'docs-site' });
+    expect(loadChoice(store())).toEqual(FIRST); // a missing key
+  });
+  it('a storage that throws on read or write gives the first choice and no error', () => {
+    expect(loadChoice(throwing)).toEqual(FIRST);
+    expect(() => saveChoice({ all: false, single: 'a' }, throwing)).not.toThrow();
+    expect(loadChoice(undefined)).toEqual(FIRST);
+  });
+  it('a hash that names a project wins over the stored one; a hash with none gives the stored one', () => {
+    const stored = { all: false, single: 'docs-site' };
+    expect(startChoice('#/factory?project=mobile-app', stored)).toEqual({ all: false, single: 'mobile-app' });
+    expect(startChoice('#/ledger?project=mobile-app&all=1', stored)).toEqual({ all: true, single: 'mobile-app' });
+    for (const h of ['', '#/factory', '#/live', '#/factory?view=map']) expect(startChoice(h, stored), h).toEqual(stored);
+  });
+});
+
+describe('what the top bar picker shows on each page (#128)', () => {
+  const one: Choice = { all: false, single: 'docs-site' };
+  it('Home and Live read every project, and a pick opens that project\'s board', () => {
+    for (const view of ['home', 'live'] as const) for (const c of [FIRST, one]) expect(pickerOf(view, false, c, PROJECTS), view).toEqual({ value: '', all: true, opens: true });
+  });
+  it('the issue page reads its project, offers no "All projects", and a pick opens the board', () => {
+    expect(pickerOf('issue', false, one, PROJECTS)).toEqual({ value: 'docs-site', all: false, opens: true });
+    expect(pickerOf('issue', false, FIRST, PROJECTS)).toEqual({ value: 'mobile-app', all: false, opens: true });
+  });
+  it('Ledger on Totals offers "All projects": empty when the choice is all, else the single one; a pick sets the choice', () => {
+    expect(pickerOf('ledger', true, FIRST, PROJECTS)).toEqual({ value: '', all: true, opens: false });
+    expect(pickerOf('ledger', true, one, PROJECTS)).toEqual({ value: 'docs-site', all: true, opens: false });
+  });
+  it('Ledger on Trends and Worth, Pipeline, Factory and Analysis read one project, never "All projects", and a pick sets the choice', () => {
+    for (const view of ['ledger', 'pipeline', 'factory', 'analysis'] as const) {
+      expect(pickerOf(view, false, FIRST, PROJECTS), view).toEqual({ value: 'mobile-app', all: false, opens: false });
+      expect(pickerOf(view, false, one, PROJECTS), view).toEqual({ value: 'docs-site', all: false, opens: false });
+    }
+  });
+  it('a project the list no longer holds gives way to the first one', () => {
+    expect(pickerOf('factory', false, { all: false, single: 'gone' }, PROJECTS).value).toBe('mobile-app');
+    expect(pickerOf('factory', false, { all: false, single: 'gone' }, undefined).value).toBe('gone');
+  });
+  it('the board a pick opens holds a name with a space and an & whole', () => {
+    const name = 'my app & more=1?';
+    expect(openBoard(name)).toMatch(/^#\/factory\?/);
+    expect(readChoice(openBoard(name))).toEqual({ all: false, single: name });
+  });
+});
+
+describe('the picker\'s list (#128)', () => {
+  it('with Home\'s cards known: the cards in Home\'s order, then the others by name; a card the list does not hold is left out', () => {
+    expect(groupProjects(['mobile-app', 'docs-site', 'field-notes', 'checkout-api'], ['field-notes', 'ghost', 'mobile-app'], 'mobile-app')).toEqual([
+      { label: 'With a card on Home', names: ['field-notes', 'mobile-app'] },
+      { label: 'Other projects, by name', names: ['checkout-api', 'docs-site'] },
+    ]);
+  });
+  it('an empty group is not drawn', () => {
+    expect(groupProjects(['a', 'b'], ['b', 'a'], 'a')).toEqual([{ label: 'With a card on Home', names: ['b', 'a'] }]);
+    expect(groupProjects(['a', 'b'], [], 'a')).toEqual([{ label: 'Other projects, by name', names: ['a', 'b'] }]);
+  });
+  it('with the cards unknown: one flat list, by name', () => {
+    expect(groupProjects(['mobile-app', 'docs-site', 'field-notes'], undefined, 'docs-site')).toEqual([{ names: ['docs-site', 'field-notes', 'mobile-app'] }]);
+  });
+  it('the current value is always an option, before the list loads and when the list lacks it', () => {
+    expect(groupProjects(undefined, undefined, 'docs-site')).toEqual([{ names: ['docs-site'] }]);
+    expect(groupProjects(undefined, undefined, '')).toEqual([]);
+    expect(groupProjects(['a'], undefined, 'z').flatMap((g) => g.names)).toContain('z');
   });
 });
