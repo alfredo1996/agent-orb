@@ -105,7 +105,7 @@ describe('Home reports the names of its cards', () => {
     vi.setSystemTime(T0);
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
     let names = ['field-notes', 'mobile-app'];
-    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, status: 200, json: async () => (url.startsWith('/api/home') ? { projects: names.map((name) => ({ name })), quiet: [] } : { changes: [], total: 0 }) }));
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, status: 200, json: async () => (url.startsWith('/api/home') ? { projects: names.map((name) => ({ name })), rest: [] } : { changes: [], total: 0 }) }));
     home();
     expect(setCards).not.toHaveBeenCalled(); // nothing has answered
     await vi.advanceTimersByTimeAsync(0);

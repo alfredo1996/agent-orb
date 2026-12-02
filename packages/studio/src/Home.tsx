@@ -1,15 +1,15 @@
 import { Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ageText, count, EXCLUDED_NOTE, issueHref, outsideNote, REFRESH_MS, STAGE_LABEL, titlesNote, Track, type BoardData, type BoardIssue } from './Factory.tsx';
-import { ago, DAY, day, modelLabel, usd } from './format.ts';
+import { ago, DAY, day, modelLabel, plural, usd } from './format.ts';
 import { dayOf, feedOf, hintOf, loadMark, saveMark, sinceClause, sinceOf, stalls, timeOf, whenOf, type Change } from './changes-view.ts';
-import { homeSentence, ranked, STATES } from './home-view.ts';
+import { homeSentence, ranked, STATES, waitsOn, type Wait } from './home-view.ts';
 import { Loading, PageHeader, ProjectContext, Reading } from './kit.tsx';
 import type { Session } from './Live.tsx';
 import { agentName, sentence } from './live-cards.ts';
 import { doingOn, nowOn } from './now-on.ts';
-import { factoryHash, hashWith } from './project-choice.ts';
+import { factoryHash, hashWith, liveHref } from './project-choice.ts';
 
-// Home (v0.5 slice 3, #107; the plan is #64), drawn as approved in design/home-issue.html, the Home board, from GET /api/home: a card per project with a session in the past 30 days, most recent first, with
+// Home (v0.5 slice 3, #107; the plan is #64), drawn as approved in design/home-issue.html, the Home board, from GET /api/home: a card per project with an issue in flight or a session running (#129, in name order; every other project is a line in one fold, and what waits on you is a card of its own under the sentence), with
 // the rows in flight worst first, who is on each now (the sessions Live shows, joined by the board's own list of an issue's sessions), and the issues it shares files with. Queued and merged issues are counts,
 // so a card stays short. The sentence on top is counted from the rows and the stream, and no model writes it. Read only: a row opens its issue's page, and the card links to the milestone's Map and board.
 // Since you last looked (slice 4, #108) is the card beside the projects: GET /api/changes since a mark kept in this browser, and the stalls the stream shows, until Caught up moves the mark.
@@ -20,27 +20,34 @@ export type HomeProject = {
   name: string; last: number; milestone: string | null; content: BoardData['content']; counts: { merged: number; flight: number; queued: number; outside: number }; rows: HomeRow[]; readAt: number | null;
   notOnIssue: { count: number; sessions: { id: string; branch: string | null; at: number }[] }; month: string; goal: number | null; spent: number; costPartial: boolean;
 };
-export type HomeData = { projects: HomeProject[]; quiet: { name: string; last: number }[] };
+/** A project in the fold (#129): with a session in the past 30 days its numbers (the milestone, how many issues are queued, when GitHub was read, this month's spend); with none, only its name and time. */
+export type HomeRest = { name: string; last: number; milestone?: string | null; queued?: number; readAt?: number | null; spent?: number; costPartial?: boolean };
+export type HomeData = { projects: HomeProject[]; rest: HomeRest[] };
 
 export const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const modelOf = (tone: string) => (tone === 'other' ? '' : ` · ${tone[0]!.toUpperCase()}${tone.slice(1)}`);
 
 /** The page's link to the project's Factory: the Map or the board, for the milestone the card shows. */
-const factoryHref = (p: HomeProject, view: 'board' | 'map') => factoryHash(hashWith('#/factory', { project: p.name }), view, p.milestone === null ? undefined : { project: p.name, milestone: p.milestone }, p.name);
+const factoryHref = (p: { name: string; milestone?: string | null }, view: 'board' | 'map') => factoryHash(hashWith('#/factory', { project: p.name }), view, p.milestone == null ? undefined : { project: p.name, milestone: p.milestone }, p.name);
 
 /**
  * One issue in flight. The Factory board (#90) draws the same row with a cost cell between Now and State (`cost`: the cell's content, empty when nothing was spent); it then says nothing of what an
  * issue has not got, so an issue with no PR and no branch has no second line, and the budget is not repeated in the Now line.
  */
-export function Row({ row, state, project, sessions, now, cost }: { row: HomeRow; state: keyof typeof STATES; project: { name: string; milestone: string | null }; sessions: readonly Session[]; now: number; cost?: ReactNode }) {
-  const s = STATES[state];
-  const { who } = nowOn(row, sessions);
+/** What a row says in its Now line: what the agent on it is doing or waiting for, the PR's reason it is not ready, and the budget figures (not on the Factory board, whose cost cell has them). The Waits on you card says the same. */
+const nowText = (row: HomeRow, sessions: readonly Session[], now: number, withBudget = true) => {
   const doing = doingOn(row, sessions, now);
-  const spent = cost === undefined && row.budget && row.budget.mark ? ` · ${usd(row.budget.usd, row.budget.partial)} of ${usd(row.budget.budget)}` : '';
+  const spent = withBudget && row.budget && row.budget.mark ? ` · ${usd(row.budget.usd, row.budget.partial)} of ${usd(row.budget.budget)}` : '';
   const why = row.ready === false && row.reason ? row.reason : undefined;
   const read = row.ready && row.dismissed ? `${row.dismissed} dismissed: read ${row.dismissed === 1 ? 'it' : 'them'} before merging.` : ''; // the Factory board's rows only: a dismissed finding is a decision to read before the merge
   const base = doing ? `${doing}${why ? ` · ${why}` : ''}` : `No session is on it.${why ? ` ${why}` : row.ready ? ' Ready for your ok.' : ''}`;
-  const text = read ? `${base}${doing ? ' · ' : ' '}${read}` : base;
+  return `${read ? `${base}${doing ? ' · ' : ' '}${read}` : base}${spent}`;
+};
+
+export function Row({ row, state, project, sessions, now, cost }: { row: HomeRow; state: keyof typeof STATES; project: { name: string; milestone: string | null }; sessions: readonly Session[]; now: number; cost?: ReactNode }) {
+  const s = STATES[state];
+  const { who } = nowOn(row, sessions);
+  const text = nowText(row, sessions, now, cost === undefined);
   const note = outsideNote(row, project.milestone);
   const ref = row.pr ? `PR #${row.pr.number}` : (row.branch ?? (cost === undefined ? 'No PR' : undefined));
   return (
@@ -53,7 +60,7 @@ export function Row({ row, state, project, sessions, now, cost }: { row: HomeRow
       <div className="stagecell"><span>{STAGE_LABEL[row.stage]}</span><Track stage={row.stage} bad={row.bad} {...(state === 'stalled' ? { stalled: true as const } : {})} /></div>
       <div className="hm-now"><span className="lab">Now</span>
         {who && <span className={`model ${who.tone}`}>{who.name}{modelOf(who.tone)}</span>}
-        <span className="sub">{text}{spent}</span>
+        <span className="sub">{text}</span>
       </div>
       {cost !== undefined && <div className="fx-cost">{cost}</div>}
       <span className={`state ${s.tone}`}>{s.label}</span>
@@ -162,21 +169,74 @@ export function SinceCard({ since, projects, sessions, now }: { since: Since; pr
   );
 }
 
-/** The page for an answer: the sentence, a card per project with Since you last looked beside them, the quiet ones folded at the foot. `since` is left out until /api/changes has answered. */
+/** What waits on you, a line each (#129): the state, the project, the issue (or the session on no issue) as a link and why. It is `waitsOn`'s list, the one the sentence counts; with nothing waiting there is no card. */
+function WaitsCard({ waits, sessions, now }: { waits: readonly Wait[]; sessions: readonly Session[]; now: number }) {
+  if (!waits.length) return null;
+  return (
+    <section className="card hm-waits" aria-label="Waits on you">
+      <div className="hm-head"><h2>Waits on you</h2><span className="asof">{plural(waits.length, 'thing')}, the worst first</span></div>
+      {waits.map((w) => {
+        const s = STATES[w.key];
+        if ('row' in w) {
+          const { row } = w;
+          return (
+            <div key={`${w.project.name}#${row.number}`} className="wt-row">
+              <span className={`state ${s.tone}`}>{s.label}</span><span className="wt-proj">{w.project.name}</span>
+              <a className="wt-open" href={issueHref(w.project.name, row.number)} aria-label={`Issue #${row.number}: open its page`}>{`#${row.number}${row.title ? ` ${row.title}` : ''}`}</a>
+              <span className="wt-why">{nowText(row, sessions, now)}</span>
+            </div>
+          );
+        }
+        const tone = modelLabel(w.agent.model).tone || 'other';
+        return (
+          <div key={`${w.project.name}/${w.session.id}`} className="wt-row">
+            <span className={`state ${s.tone}`}>{s.label}</span><span className="wt-proj">{w.project.name}</span>
+            <a className="wt-open" href={liveHref(w.session.id, w.project.name)}>{agentName(w.agent.type)}{modelOf(tone)} on {w.branch ? <code>{w.branch}</code> : 'no branch'}</a>
+            <span className="wt-why">{sentence(w.agent, [], now).verb}</span>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** "last session today", "yesterday", "3 days ago" within the 30 days a project has numbers for, a date past them. */
+const lastSession = (last: number, now: number, recent: boolean) => {
+  if (!recent) return `last session on ${day(last, now)}`;
+  const startOf = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((startOf(now) - startOf(last)) / DAY);
+  return `last session ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+};
+
+/** A project with nothing in flight, one line: what the server sent and no more. An empty cell stays empty (never "None" or "$0" for a figure it did not send). */
+function RestLine({ r, now }: { r: HomeRest; now: number }) {
+  const recent = r.readAt !== undefined; // the server reads no board for a project with no session in 30 days
+  const where = r.milestone != null ? `${r.milestone}, ${r.queued ?? 0} queued` : r.readAt === null ? 'No GitHub data yet' : '';
+  return (
+    <div className="hm-also">
+      <b>{r.name}</b><span>{where}</span><span>{lastSession(r.last, now, recent)}</span><span>{r.spent === undefined ? '' : `${usd(r.spent, r.costPartial)} this month`}</span>
+      <a className="hm-lnk" href={factoryHref(r, 'board')}>Open the board</a>
+    </div>
+  );
+}
+
+/** The page for an answer: the sentence, what waits on you, a card per project with something in flight or a session running, in name order, with Since you last looked beside them, and one fold at the foot for every other project. `since` is left out until /api/changes has answered. */
 export function HomeView({ data, sessions, now, since }: { data: HomeData; sessions: readonly Session[]; now: number; since?: Since }) {
   const clause = since ? sinceClause(feedFor(since, data.projects, sessions, now), since.mark, now, hiddenOf(since)) : undefined;
   const said = homeSentence(data.projects, sessions, clause);
   return (
     <>
       <Reading said={said} by="Counted from the rows below. No model writes this." />
+      <WaitsCard waits={waitsOn(data.projects, sessions)} sessions={sessions} now={now} />
       <div className="hm-grid">
         <div className="hm-stack">
-          {!data.projects.length && <div className="empty"><b>No session in the past 30 days.</b><span>Home lists the projects a session ran in, with the issues in flight. It starts when a session runs with the agent-orb plugin.</span></div>}
+          {!data.projects.length && !data.rest.length && <div className="empty"><b>No session in the past 30 days.</b><span>Home lists the projects a session ran in, with the issues in flight. It starts when a session runs with the agent-orb plugin.</span></div>}
+          {!data.projects.length && data.rest.length > 0 && <div className="empty"><b>Nothing is in flight and no session is running.</b></div>}
           {data.projects.map((p) => <Card key={p.name} project={p} sessions={sessions} now={now} />)}
-          {data.quiet.length > 0 && (
-            <details className="card hm-quiet">
-              <summary>{data.quiet.length} quiet {data.quiet.length === 1 ? 'project' : 'projects'}, with no session in the past 30 days</summary>
-              {data.quiet.map((q) => <div key={q.name} className="hm-also"><b>{q.name}</b><span>last session on {day(q.last, now)}</span></div>)}
+          {data.rest.length > 0 && (
+            <details className="card hm-quiet hm-rest">
+              <summary>{data.rest.length} more {data.rest.length === 1 ? 'project' : 'projects'}, with nothing in flight</summary>
+              {data.rest.map((r) => <RestLine key={r.name} r={r} now={now} />)}
             </details>
           )}
         </div>

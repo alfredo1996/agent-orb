@@ -154,3 +154,6 @@ export function pickAction(picker: Picker, name: string): { open: string } | { s
 
 /** Whether the App asks /api/home for the names of the cards: off Home, until they are known. Home reports its own, and once they are known the App never asks again. */
 export const askCards = (view: RouteView, cards: string[] | undefined) => view !== 'home' && !cards;
+
+/** The link to a session's card in Live (`#/live?session=<id>&project=<name>`, #32): what the issue page and Home's Waits on you card use. */
+export const liveHref = (session: string, project: string) => `#/live?session=${encodeURIComponent(session)}&project=${encodeURIComponent(project)}`;
