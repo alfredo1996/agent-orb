@@ -204,13 +204,13 @@ tr:last-child td { border-bottom: 0; }
 
 /* Between phone and desktop the five views and the connection text compete for the bar: the host goes first (the phone block below inherits this). */
 @container (max-width: 900px) {
-  .topbar { gap: 16px; }
+  .topbar { column-gap: 16px; } /* the column gap only: the row gap stays 0 from the 1100px block, so the picker's line sits where the mockup draws it (#128) */
   .conn .addr { display: none; }
 }
 
 /* Phone: container query, so both the phone frame and a real narrow window get it */
 @container (max-width: 700px) {
-  .topbar { padding: 0 16px; gap: 12px; }
+  .topbar { padding: 0 16px; column-gap: 12px; }
   .topbar .menu { display: inline-flex; }
   nav { display: none; }
   nav.open { display: grid; position: absolute; top: 100%; left: 0; right: 0; z-index: 30; gap: 0; padding: 6px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--pop); }

@@ -38,10 +38,19 @@ describe('the top bar keeps its first row', () => {
     expect(frame - row).toBeGreaterThanOrEqual(0); // 71px over at 1101: the host keeps that much, and gives it up first
   });
 
+  it('the picker\'s line sits right under the first row at every width it wraps: no later rule of the bar resets the row gap the 1100px block sets to 0', () => {
+    const wraps = blockAt(1100);
+    expect(wraps.split('\n}')[0]).toMatch(/\.topbar \{[^}]*row-gap: 0;/);
+    // `gap` is the shorthand for both: a narrower block that set it would put 12 or 16px between the row and the picker, as the first build did (the bar was 123px on a phone, 111px in the mockup)
+    const later = [...wraps.matchAll(/\n\s*\.topbar \{([^}]*)\}/g)].map((m) => m[1]!);
+    expect(later.length).toBeGreaterThanOrEqual(3); // the 1100px block's own, then 900px and 700px
+    for (const body of later) expect(body).not.toMatch(/(^|[;\s])gap:/);
+  });
+
   it('on a phone the row is the brand, the connection and Menu: 288px at 320px holds the brand, Menu and 88px for the connection, whose longest text overflows into a gap and not onto a neighbour', () => {
     const phone = css.slice(css.indexOf('@container (max-width: 700px) {'));
-    const padX = Number(phone.match(/\.topbar \{ padding: 0 (\d+)px; gap: (\d+)px;/)![1]);
-    const gap = Number(phone.match(/\.topbar \{ padding: 0 \d+px; gap: (\d+)px;/)![1]);
+    const padX = Number(phone.match(/\.topbar \{ padding: 0 (\d+)px; column-gap: (\d+)px;/)![1]);
+    const gap = Number(phone.match(/\.topbar \{ padding: 0 \d+px; column-gap: (\d+)px;/)![1]);
     const MEASURED = { brand: 110, menu: 66, connectionLongest: 93 }; // "Quiet for 12d" and its dot
     const left = 320 - 2 * padX - MEASURED.brand - MEASURED.menu - 2 * gap;
     expect(left).toBe(88);
