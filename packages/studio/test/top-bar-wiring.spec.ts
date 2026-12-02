@@ -66,7 +66,7 @@ afterEach(() => {
 
 describe('Ledger tells the top bar which tab is on show', () => {
   const ledger = () => render(Ledger as () => ReactElement);
-  const switchTo = (tree: ReactElement, tab: string) => (find(tree, (p) => 'views' in p)!.props.views as ReactElement<{ onChange: (v: string) => void }>).props.onChange(tab); // the Seg every tab is given
+  const switchTo = (tree: ReactElement, tab: string) => ((find(tree, (p) => 'views' in p)!.props as { views: unknown }).views as ReactElement<{ onChange: (v: string) => void }>).props.onChange(tab); // the Seg every tab is given
 
   it('opens on Totals, where "All projects" is offered', () => {
     ledger();
