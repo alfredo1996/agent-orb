@@ -1003,14 +1003,25 @@ tbody tr[tabindex]:focus-visible td { outline: 2px solid var(--accent); outline-
 .home .wt-open:hover { color: var(--accent-ink); }
 .home .wt-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .home .wt-open code { font: 12px var(--mono); }
-.home .hm-rest .hm-also { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 1.5fr) 152px 112px 104px; gap: 2px 16px; }
+/* The fold's line (#129, O1). Five columns: name 130 + milestone 150 (their least; they take the rest), last session 148 ("last session 29 days ago" is 141px at 13px), this month 140 ("$12,345.67 this month" is 135px),
+   the link 92 ("Open the board" is 91px), four gaps of 16: 660 + 64 = 724px of line, 724 + 40 padding + 2 border = 766px of card. The card is the cards' column, 1.75fr of the page less the side card and the gap, so it holds 766px
+   from a frame of 1260px; the frame is main's 40px of padding wider than the page. Up to there (and above the phone's 720px) the two figures share one column, a line on each, so no line of the fold wraps. */
+.home .hm-rest .hm-also { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(150px, 1.5fr) 148px 140px 92px; gap: 2px 16px; }
 .home .hm-rest .hm-also > * { min-width: 0; overflow-wrap: anywhere; }
 .home .hm-rest .hm-also .hm-lnk { justify-self: end; }
+@container (max-width: 1259px) {
+  .home .hm-rest .hm-also { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.5fr) 148px 92px; align-items: center; }
+  .home .hm-rest .hm-also > :nth-child(1), .home .hm-rest .hm-also > :nth-child(2), .home .hm-rest .hm-also > .hm-lnk { grid-row: 1 / span 2; }
+  .home .hm-rest .hm-also > :nth-child(3) { grid-column: 3; grid-row: 1; }
+  .home .hm-rest .hm-also > :nth-child(4) { grid-column: 3; grid-row: 2; }
+  .home .hm-rest .hm-also > .hm-lnk { grid-column: 4; }
+}
 @container (max-width: 720px) {
   .home .wt-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px 16px; }
   .home .wt-open, .home .wt-why { grid-column: 1 / -1; }
   .home .wt-open { min-height: 44px; display: flex; align-items: center; }
   .home .hm-rest .hm-also { display: flex; }
+  .home .hm-rest .hm-also > span:empty { display: none; } /* a line with no milestone or no figure draws no cell, so no gap (F7); the columns keep them above */
   .home .hm-rest .hm-also .hm-lnk { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
