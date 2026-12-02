@@ -161,6 +161,19 @@ describe('GET /api/home: which projects get a card (#129)', () => {
     expect(h.rest.map((p) => p.name)).toEqual(['billing-db', 'field-notes', 'mobile-app']);
   });
 
+  it('rest is newest session first, not by name: the order by name would be a different one', async () => {
+    await send(ran(BILLING, 's-bd', NOW - 5 * DAY), ran(FIELD, 's-f', NOW - 2 * DAY), ran(MOBILE, 's-m', NOW - 3 * DAY));
+    expect((await home()).rest.map((p) => p.name)).toEqual(['field-notes', 'mobile-app', 'billing-db']);
+  });
+
+  it('two names that differ only by case stay in one order whatever the session times: the capital first', async () => {
+    const lower = { cwd: '/Users/a/app', name: 'app' }, upper = { cwd: '/Users/a/App', name: 'App' };
+    await send(start(lower, 's-l', 'main', NOW - 9 * MIN), start(upper, 's-u', 'main', NOW - 2 * MIN));
+    expect((await home()).projects.map((p) => p.name)).toEqual(['App', 'app']);
+    await send(start(lower, 's-l2', 'main', NOW - MIN)); // the other is now the newest: the order does not move
+    expect((await home()).projects.map((p) => p.name)).toEqual(['App', 'app']);
+  });
+
   it('a project as recent as its newest session is a line with that time, and one project on two hosts is one line', async () => {
     const laptop = { ...MOBILE, cwd: '/home/b/mobile-app' };
     await send(ran(MOBILE, 's-a', NOW - 3 * DAY), ran(laptop, 's-b', NOW - DAY));

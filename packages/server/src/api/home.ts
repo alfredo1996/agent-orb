@@ -29,6 +29,8 @@ export const projectsByRecent = (store: Store) => all(store, `SELECT p.name AS n
 export function homeOf(store: Store, content: ContentStore, live: LiveState, tz: string, now: number) {
   const names = projectsByRecent(store);
   const since = now - RECENT_MS;
+  // ponytail: running is what Live holds with no end, so the Live page, the sentence and this rule agree. Ceiling: a session that died without `session.end` keeps its project's card (and can stay a Waits on you line) until the server restarts.
+  // Upgrade: Live forgets a session with no event for a set time (live.ts), and Home follows with no change here.
   const running = new Set([...live.sessions.values()].filter((s) => !s.endedAt).map((s) => s.project)); // running is what Live holds with no end
   const cards: ReturnType<typeof cardOf>[] = [];
   const rest: ReturnType<typeof lineOf>[] = [];
