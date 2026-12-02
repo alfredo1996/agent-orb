@@ -182,16 +182,17 @@ function WaitsCard({ waits, sessions, now }: { waits: readonly Wait[]; sessions:
           return (
             <div key={`${w.project.name}#${row.number}`} className="wt-row">
               <span className={`state ${s.tone}`}>{s.label}</span><span className="wt-proj">{w.project.name}</span>
-              <a className="wt-open" href={issueHref(w.project.name, row.number)} aria-label={`Issue #${row.number}: open its page`}>{`#${row.number}${row.title ? ` ${row.title}` : ''}`}</a>
+              <a className="wt-open" href={issueHref(w.project.name, row.number)} aria-label={`${w.project.name}, #${row.number}${row.title ? ` ${row.title}` : ''}: open its page`}>{`#${row.number}${row.title ? ` ${row.title}` : ''}`}</a>
               <span className="wt-why">{nowText(row, sessions, now)}</span>
             </div>
           );
         }
         const tone = modelLabel(w.agent.model).tone || 'other';
+        const who = `${agentName(w.agent.type)}${modelOf(tone)} on ${w.branch ?? 'no branch'}`;
         return (
           <div key={`${w.project.name}/${w.session.id}`} className="wt-row">
             <span className={`state ${s.tone}`}>{s.label}</span><span className="wt-proj">{w.project.name}</span>
-            <a className="wt-open" href={liveHref(w.session.id, w.project.name)}>{agentName(w.agent.type)}{modelOf(tone)} on {w.branch ? <code>{w.branch}</code> : 'no branch'}</a>
+            <a className="wt-open" href={liveHref(w.session.id, w.project.name)} aria-label={`${w.project.name}, ${who}`}><span>{agentName(w.agent.type)}{modelOf(tone)} on {w.branch ? <code>{w.branch}</code> : 'no branch'}</span></a>
             <span className="wt-why">{sentence(w.agent, [], now).verb}</span>
           </div>
         );
@@ -215,7 +216,7 @@ function RestLine({ r, now }: { r: HomeRest; now: number }) {
   return (
     <div className="hm-also">
       <b>{r.name}</b><span>{where}</span><span>{lastSession(r.last, now, recent)}</span><span>{r.spent === undefined ? '' : `${usd(r.spent, r.costPartial)} this month`}</span>
-      <a className="hm-lnk" href={factoryHref(r, 'board')}>Open the board</a>
+      <a className="hm-lnk" href={factoryHref(r, 'board')} aria-label={`Open the board: ${r.name}`}>Open the board</a>
     </div>
   );
 }

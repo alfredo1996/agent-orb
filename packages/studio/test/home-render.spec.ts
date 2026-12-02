@@ -297,8 +297,22 @@ describe('the Waits on you card (#129)', () => {
     const html = waitsCard(page())!;
     expect(html).toContain('<span class="state stalled">Stalled</span>');
     expect(html).toContain('<span class="state ready">Ready</span>');
-    expect(html).toContain('<a class="wt-open" href="#/issue?project=mobile-app&amp;issue=409" aria-label="Issue #409: open its page">#409 Issue 409</a>');
-    expect(html).toContain('<a class="wt-open" href="#/live?session=s-main&amp;project=mobile-app">');
+    expect(html).toContain('<a class="wt-open" href="#/issue?project=mobile-app&amp;issue=409" aria-label="mobile-app, #409 Issue 409: open its page">#409 Issue 409</a>');
+    expect(html).toContain('<a class="wt-open" href="#/live?session=s-main&amp;project=mobile-app" aria-label="mobile-app, main · Opus on main">');
+  });
+
+  it('a link keeps its words together: one child holds them, so a flex link on a phone does not drop the space before the branch (F1)', () => {
+    const link = waitsCard(page())!.match(/<a class="wt-open" href="#\/live[^>]*>(.*?)<\/a>/s)![1]!;
+    expect(link).toBe('<span>main · Opus on <code>main</code></span>');
+  });
+
+  it("a link's name carries its project and the visible words, so two issues numbered alike in two projects read apart (F5)", () => {
+    const data = { projects: [MOBILE, project('field-notes', { rows: [row(409, { title: 'Another', sessions: [sess('s-86')], sessionCount: 1, pr: { number: 3, head: 'x', merged: false }, ready: true })] })], rest: [] };
+    const names = [...waitsCard(page(data))!.matchAll(/<a class="wt-open"[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(names).toContain('mobile-app, #409 Issue 409: open its page');
+    expect(names).toContain('field-notes, #409 Another: open its page');
+    expect(new Set(names).size).toBe(names.length);
+    for (const w of ['#409 Issue 409', 'main · Opus on main']) expect(names.some((n) => n!.includes(w))).toBe(true); // the visible text is inside the name
   });
 
   it('says the number alone when the issue has no title, and "1 thing" for one', () => {
@@ -306,6 +320,7 @@ describe('the Waits on you card (#129)', () => {
     const data = { projects: [project('mobile-app', { rows: [bare] })], rest: [] };
     const html = page(data, [SESSIONS[0]!]);
     expect(waitsCard(html)).toContain('>#415</a>');
+    expect(waitsCard(html)).toContain('aria-label="mobile-app, #415: open its page"');
     expect(plain(waitsCard(html)!.match(/<div class="hm-head">.*?<\/div>/s)![0])).toBe('Waits on you 1 thing, the worst first');
   });
 
@@ -328,7 +343,7 @@ describe('the fold of the projects with nothing in flight (#129)', () => {
     const f = fold(html);
     expect(plain(f.match(/<summary>.*?<\/summary>/s)![0])).toBe('30 more projects, with nothing in flight');
     expect(f.match(/<div class="hm-also">/g)).toHaveLength(30);
-    expect(f).toContain('<a class="hm-lnk" href="#/factory?project=p-07&amp;milestone=v1.0">Open the board</a>');
+    expect(f).toContain('<a class="hm-lnk" href="#/factory?project=p-07&amp;milestone=v1.0" aria-label="Open the board: p-07">Open the board</a>'); // F5: no thirty links all named alike
     expect(html.endsWith('</details></div></div>')).toBe(true); // at the foot of the cards' column
     expect(html.lastIndexOf('hm-rest')).toBeGreaterThan(html.lastIndexOf('home-card'));
   });
@@ -344,6 +359,7 @@ describe('the fold of the projects with nothing in flight (#129)', () => {
         { name: 'scratch-7f3a', last: NOW - 3 * MIN, milestone: null, queued: 0, readAt: null, spent: 4.5, costPartial: true },
         { name: 'docs-site', last: NOW - 5 * DAY, milestone: null, queued: 0, readAt: NOW - DAY, spent: 0, costPartial: false },
         { name: 'infra-scripts', last: Date.parse('2026-09-21T12:00:00Z') },
+        { name: 'old-site', last: Date.parse('2025-12-14T12:00:00Z') },
         { name: 'api-gateway', last: NOW - DAY, milestone: 'v4.2', queued: 2, readAt: NOW, spent: 12, costPartial: false },
       ],
     })).split('<div class="hm-also">').slice(1).map(plain);
@@ -352,10 +368,18 @@ describe('the fold of the projects with nothing in flight (#129)', () => {
       'scratch-7f3a No GitHub data yet last session today ≥ $4.50 this month Open the board',
       'docs-site last session 5 days ago $0.00 this month Open the board',
       'infra-scripts last session on 21 Sep Open the board',
+      'old-site last session on 14 Dec 2025 Open the board',
       'api-gateway v4.2, 2 queued last session yesterday $12.00 this month Open the board',
     ]);
     for (const l of lines) expect(l).not.toMatch(/None|NaN|undefined/);
     expect(lines[3]).not.toContain('$');
+    expect(lines[3]).not.toMatch(/\d{4}/); // F6: this year's date has no year, last year's has it (the line after)
+    expect(lines[4]).toContain('14 Dec 2025');
+  });
+
+  it('a line with no milestone or no figure still holds its cell, which the phone layout does not lay out (F7)', () => {
+    const f = fold(page({ projects: [FIELD], rest: [{ name: 'infra-scripts', last: Date.parse('2026-09-21T12:00:00Z') }] }));
+    expect(f).toContain('<b>infra-scripts</b><span></span><span>last session on 21 Sep</span><span></span><a');
   });
 
   it('with projects and no card, one line says nothing is in flight and no session runs, above the fold; with no project at all, the old empty state', () => {
