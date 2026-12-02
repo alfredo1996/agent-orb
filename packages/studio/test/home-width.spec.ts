@@ -14,16 +14,17 @@ const [NAME, MILESTONE, LAST, MONTH, LINK] = least as [number, number, number, n
 const GAP = Number(line.match(/gap: \d+px (\d+)px/)![1]);
 const CHROME = 2 * 20 + 2; // the line's padding both sides and the card's border (hm-also: padding 10px 20px; .card: 1px)
 const MAIN = 40; // main's padding, both sides: the frame is that much wider than the page
-const TEXT = { last: 141.4, month: 135.1, link: 90.5 }; // "last session 29 days ago", "$12,345.67 this month", "Open the board"; the longest the fold says in each column
+const TEXT = { milestone: 182, last: 141.4, month: 135.1, link: 90.5 }; // "v10.12 Offline, 12 queued", "last session 29 days ago", "$12,345.67 this month", "Open the board"; the longest the fold says in each column
 
 describe("the fold's line holds its text on one line, on a desktop", () => {
-  it('reads the stylesheet as the arithmetic expects: five columns, 660px at their least, 724px of line', () => {
-    expect(least).toEqual([130, 150, 148, 140, 92]);
+  it('reads the stylesheet as the arithmetic expects: five columns, 694px at their least, 758px of line', () => {
+    expect(least).toEqual([130, 184, 148, 140, 92]);
     expect(GAP).toBe(16);
-    expect(least.reduce((a, b) => a + b) + 4 * GAP).toBe(724);
+    expect(least.reduce((a, b) => a + b) + 4 * GAP).toBe(758);
   });
 
   it('each column is as wide as its longest text', () => {
+    expect(MILESTONE).toBeGreaterThanOrEqual(TEXT.milestone); // at its least the milestone still holds a long one: at 150px "v2.0 Dark mode, 3 queued" wrapped from 1260 to about 1290px
     expect(LAST).toBeGreaterThanOrEqual(TEXT.last);
     expect(MONTH).toBeGreaterThanOrEqual(TEXT.month);
     expect(LINK).toBeGreaterThanOrEqual(TEXT.link);
@@ -43,7 +44,7 @@ describe("the fold's line holds its text on one line, on a desktop", () => {
   });
 
   it('the stacked line puts the last session over the amount in one column, and the link and name across both rows', () => {
-    const b = block(1259);
+    const b = block(1313);
     expect(b).toMatch(/> :nth-child\(3\) \{ grid-column: 3; grid-row: 1; \}/);
     expect(b).toMatch(/> :nth-child\(4\) \{ grid-column: 3; grid-row: 2; \}/);
     expect(b).toMatch(/hm-lnk \{ grid-column: 4; \}/);
