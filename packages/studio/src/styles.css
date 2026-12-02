@@ -73,19 +73,19 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
 .seg button { min-height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); font: 500 14px/1 var(--sans); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); border-color: var(--border-strong); font-weight: 600; box-shadow: var(--shadow); }
-.ph-pick select, .sessionpick select, .fields select, .fix select, .capline input, .gform input, .wform input, .bfield input { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background-color: var(--surface); color: var(--text); font: 400 14px/1 var(--sans); min-width: 0; max-width: 100%; }
-.ph-pick select, .sessionpick select, .fields select, .fix select { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
-.ph-pick select:focus-visible, .sessionpick select:focus-visible, .fields select:focus-visible, .fix select:focus-visible, .capline input:focus-visible, .gform input:focus-visible, .wform input:focus-visible, .bfield input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.ph-pick select, .proj select, .sessionpick select, .fields select, .fix select, .capline input, .gform input, .wform input, .bfield input { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background-color: var(--surface); color: var(--text); font: 400 14px/1 var(--sans); min-width: 0; max-width: 100%; }
+.ph-pick select, .proj select, .sessionpick select, .fields select, .fix select { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.ph-pick select:focus-visible, .proj select:focus-visible, .sessionpick select:focus-visible, .fields select:focus-visible, .fix select:focus-visible, .capline input:focus-visible, .gform input:focus-visible, .wform input:focus-visible, .bfield input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .chk input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
 @container (max-width: 700px) {
   .btn, .link { min-height: 44px; }
   .seg button { min-height: 44px; }
-  .ph-pick select, .sessionpick select, .fields select, .fix select, .capline input, .gform input, .wform input, .bfield input { min-height: 44px; font-size: 16px; }
+  .ph-pick select, .proj select, .sessionpick select, .fields select, .fix select, .capline input, .gform input, .wform input, .bfield input { min-height: 44px; font-size: 16px; }
 }
 
 /* App */
-.topbar { position: relative; display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.topbar { position: relative; display: flex; align-items: center; gap: 24px; padding: 0 20px; min-height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; font: 700 17px/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
 .orb { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 32% 30%, #c7cbff 0, #7b7cf0 38%, #3c3aa8 78%, #26246e 100%); box-shadow: 0 0 0 3px var(--accent-soft); }
 nav { display: flex; gap: 2px; align-self: stretch; }
@@ -94,6 +94,11 @@ nav a:hover { color: var(--text); }
 nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
 nav .count { font: 500 12px/1 var(--mono); padding: 3px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
 .topbar .menu { display: none; }
+/* The project picker (#128), right of the brand, the same on every page */
+.proj { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 0; padding-left: 20px; border-left: 1px solid var(--border); }
+.proj > span { font-size: 13px; color: var(--muted); }
+.proj select { width: 200px; font-weight: 600; text-overflow: ellipsis; }
+.proj.all select { font-weight: 500; }
 .conn { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .conn .addr { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long host shrinks before the bar can outgrow the window */
 .conn.dropped { color: var(--wait); }
@@ -109,7 +114,7 @@ main { padding: 20px; display: grid; gap: 20px; max-width: 1360px; margin: 0 aut
 .pagehead .sub.line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pagehead .ph-2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
 .pagehead .ph-pick { display: flex; gap: 10px; margin-left: auto; }
-.pagehead .ph-project, .pagehead .ph-period { width: 200px; }
+.pagehead .ph-period { width: 200px; }
 .pagehead .ph-pick select { width: 100%; }
 .pagehead select:disabled { background-color: var(--surface-2); color: var(--faint); cursor: not-allowed; }
 details.explain, details.tableview { border-top: 1px solid var(--border); }
@@ -183,18 +188,32 @@ tr:last-child td { border-bottom: 0; }
 
 
 
+/* Below 1100px the picker takes its own line under the bar; on a phone its select fills the row, a 44px target. Only the picker wraps: the connection has a flex basis of 0 here, so it never forces one.
+   Arithmetic (measured in Chrome, test/topbar-width.spec.ts): above 1100px the row is 2*20 padding + brand 110 + picker 270 (label 41, gap 8, 21 left, select 200) + links 442 + connection 96 + 3 gaps of 24 = 1030,
+   71px under the 1101px frame, so the host gives way first and the select keeps its 200px. At 320px a phone's row is 288 - brand 110 - Menu 66 - 2 gaps of 12 = 88px for the connection. */
+@container (max-width: 1100px) {
+  .topbar { flex-wrap: wrap; row-gap: 0; }
+  .brand { min-height: 56px; }
+  .proj { order: 9; flex: 1 1 100%; padding: 0 0 10px; border-left: 0; }
+  .conn { flex: 1 1 0; justify-content: flex-end; } /* a basis of 0: the connection takes what the row leaves and never forces a wrap, so only the picker has a line of its own */
+  .proj select { flex: 0 1 320px; width: auto; }
+}
+@container (max-width: 720px) {
+  .proj select { flex: 1 1 auto; min-height: 44px; font-size: 16px; }
+}
+
 /* Between phone and desktop the five views and the connection text compete for the bar: the host goes first (the phone block below inherits this). */
 @container (max-width: 900px) {
-  .topbar { gap: 16px; }
+  .topbar { column-gap: 16px; } /* the column gap only: the row gap stays 0 from the 1100px block, so the picker's line sits where the mockup draws it (#128) */
   .conn .addr { display: none; }
 }
 
 /* Phone: container query, so both the phone frame and a real narrow window get it */
 @container (max-width: 700px) {
-  .topbar { padding: 0 16px; gap: 12px; }
+  .topbar { padding: 0 16px; column-gap: 12px; }
   .topbar .menu { display: inline-flex; }
   nav { display: none; }
-  nav.open { display: grid; position: absolute; top: 56px; left: 0; right: 0; z-index: 30; gap: 0; padding: 6px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--pop); }
+  nav.open { display: grid; position: absolute; top: 100%; left: 0; right: 0; z-index: 30; gap: 0; padding: 6px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--pop); }
   nav.open a { border-bottom: 1px solid var(--border); border-radius: 0; }
   nav.open a:last-child { border-bottom: 0; }
   nav.open a[aria-current="page"] { color: var(--accent-ink); font-weight: 600; }
@@ -205,8 +224,8 @@ tr:last-child td { border-bottom: 0; }
   .pagehead .ph-views { width: 100%; }
   .pagehead .ph-views .seg { display: flex; }
   .pagehead .ph-views .seg button { flex: 1; }
-  .pagehead .ph-pick { width: 100%; margin-left: 0; display: grid; grid-template-columns: 1fr 1fr; }
-  .pagehead .ph-project, .pagehead .ph-period { width: auto; }
+  .pagehead .ph-pick { width: 100%; margin-left: 0; display: grid; grid-template-columns: 1fr; }
+  .pagehead .ph-period { width: auto; }
   .d-only { display: none; }
 }
 .pulse.dropped { background: var(--wait-line); box-shadow: 0 0 0 3px var(--wait-bg); }

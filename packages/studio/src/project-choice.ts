@@ -74,3 +74,83 @@ export function readFactory(hash: string): { view: 'board' | 'map'; milestone?: 
   const q = new URLSearchParams(hash.split('?')[1] ?? '');
   return { view: q.get('view') === 'map' ? 'map' : 'board', ...(q.get('milestone') ? { milestone: q.get('milestone')! } : {}) };
 }
+
+// The picker in the top bar (#128, design/home-project.html): what it shows on each page, how its list is ordered, and the choice kept in this browser. Pure, for tests.
+
+export type RouteView = 'home' | 'live' | 'ledger' | 'pipeline' | 'factory' | 'analysis' | 'issue';
+/** `value`: the select's value ('' is "All projects"). `all`: "All projects" is offered. `opens`: a pick opens that project's board (Home, Live, the issue page) instead of setting the choice. */
+export type Picker = { value: string; all: boolean; opens: boolean };
+
+/**
+ * What the picker reads on a page. Home and Live show every project, so they read "All projects". The issue page reads the project it shows. Every other page reads the choice;
+ * `canAll`: the view on show can show every project (Ledger's Totals), so "All projects" is offered there and nowhere else.
+ */
+export function pickerOf(view: RouteView, canAll: boolean, c: Choice, projects?: string[]): Picker {
+  if (view === 'home' || view === 'live') return { value: '', all: true, opens: true };
+  if (view === 'issue') return { value: shown(c, true, projects), all: false, opens: true };
+  return { value: shown(c, !canAll, projects), all: canAll, opens: false };
+}
+
+/** The hash of a project's board, for a pick on a page that has none of its own. A name with `&` or a space is escaped. */
+export const openBoard = (name: string) => hashWith('#/factory', { project: name });
+
+/** The picker's options in groups: the projects with a card on Home in Home's order, then the others by name; unknown cards give one flat list by name. The current `value` is always an option. */
+export function groupProjects(projects: string[] | undefined, cards: string[] | undefined, value: string): { label?: string; names: string[] }[] {
+  const names = projects ?? (value ? [value] : []); // before the list loads, the URL's project is the one option
+  const all = value && !names.includes(value) ? [...names, value] : names;
+  if (!cards) return all.length ? [{ names: [...all].sort((a, b) => a.localeCompare(b)) }] : [];
+  const first = [...new Set(cards)].filter((n) => all.includes(n));
+  const rest = all.filter((n) => !first.includes(n)).sort((a, b) => a.localeCompare(b));
+  return [...(first.length ? [{ label: 'With a card on Home', names: first }] : []), ...(rest.length ? [{ label: 'Other projects, by name', names: rest }] : [])];
+}
+
+const KEY = 'orb.project';
+/** The choice stored text holds; anything else (missing, unparsable, the wrong shape) is the first choice. */
+export function parseChoice(text: string | null | undefined): Choice {
+  try {
+    const v = JSON.parse(text ?? '') as Partial<Choice> | null;
+    return v && typeof v.all === 'boolean' && typeof v.single === 'string' && v.single ? { all: v.all, single: v.single } : FIRST;
+  } catch {
+    return FIRST;
+  }
+}
+export const serializeChoice = (c: Choice) => JSON.stringify({ all: c.all, single: c.single });
+
+const store = () => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined; // blocked storage
+  }
+};
+/** The choice kept in this browser; the first choice when the storage is missing, blocked or holds nothing usable. */
+export function loadChoice(storage: Storage | undefined = store()): Choice {
+  try {
+    return parseChoice(storage?.getItem(KEY));
+  } catch {
+    return FIRST;
+  }
+}
+/** Keeps the choice. A storage that throws loses it on a reload, and the page goes on. */
+export function saveChoice(c: Choice, storage: Storage | undefined = store()) {
+  try {
+    storage?.setItem(KEY, serializeChoice(c));
+  } catch {
+    // the choice then lives in the page only
+  }
+}
+
+/**
+ * The choice after a hash arrives, at the start and on every hash change: the hash's when it names a project (a link wins), else the one held. A query with no project (`?view=map`, `?issue=4`)
+ * is not a choice, so it never wipes the one held.
+ */
+export const adoptChoice = (hash: string, held: Choice): Choice => (readChoice(hash).single ? readChoice(hash) : held);
+
+/** What a pick on the top bar does: open a board (`open`, a hash), set the choice (`set`, '' is "All projects"), or nothing. "All projects" where a pick opens a board is already what is shown. */
+export function pickAction(picker: Picker, name: string): { open: string } | { set: string } | undefined {
+  if (!picker.opens) return { set: name };
+  return name ? { open: openBoard(name) } : undefined;
+}
+
+/** Whether the App asks /api/home for the names of the cards: off Home, until they are known. Home reports its own, and once they are known the App never asks again. */
+export const askCards = (view: RouteView, cards: string[] | undefined) => view !== 'home' && !cards;

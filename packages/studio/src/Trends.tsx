@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useBars } from './bars.ts';
 import { plural, tokens } from './format.ts';
-import { Explain, Figures, Loading, PageHeader, PeriodSelect, ProjectSelect, Reading, Say, Seg, useProject, useReveal } from './kit.tsx';
+import { Explain, Figures, Loading, PageHeader, PeriodSelect, Reading, Say, Seg, useProject, useReveal } from './kit.tsx';
 import { busiestOf, niceMax, roundedTop } from './ledger-math.ts';
 import {
   PARTS, axisMoney, barSegments, compare, compareSentence, commitLine, fillBuckets, firstFiles, gitFiles, goalTitle, goalView, listLine, listed, markers, money,
@@ -63,7 +63,7 @@ export function Trends({ views, hidden }: { views: ReactNode; hidden: boolean })
   const fresh = data && data.project === project && data.unit === unit ? data : undefined;
   return (
     <main className="ledger trends" hidden={hidden}>
-      <PageHeader title="Ledger" sub="What a day costs, and what each change did to it" views={views} project={<ProjectSelect one />}
+      <PageHeader title="Ledger" sub="What a day costs, and what each change did to it" views={views}
         period={<PeriodSelect value={unit} onChange={setUnit} options={[['week', 'Last 12 weeks'], ['day', 'Last 30 days']]} />} />
 
       {error && <div className="empty"><b>Trends could not load.</b><span>{error}</span></div>}

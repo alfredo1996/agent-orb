@@ -512,6 +512,12 @@ Behavioural inference (reading the tools an agent used) comes after v0.1. Known 
 
 One React app served by the server. Every view is mocked up (desktop and phone) in `design/` and approved before it is built.
 
+### 8.00 The project picker (#128)
+- One picker, in the top bar right after the brand, the same on every page: a visible "Project" label and one select named "Project". No page header draws one; a header keeps its switch and its period. At 1100px and under the picker takes its own line right under the bar's first row, and nothing else wraps: the connection gives way, its host first. On a phone the select fills the row.
+- Home and Live show every project, so it reads "All projects" and a pick opens that project's board (`#/factory?project=<name>`). The issue page reads the project it shows, and a pick opens that project's board too. Ledger offers "All projects" on Totals only (its tab is local state, which Ledger reports to the shell through the project context); Pipeline, Factory, Analysis and Ledger's Trends and Worth read one project and a pick sets the choice. After "All projects" on Ledger, the other pages still show the last single project.
+- The choice is kept in this browser under `orb.project` (the choice as JSON), written whenever it changes and read once at start. A hash that names a project wins, at the start and on every hash change; a query with no project (`?view=map`, `?issue=4`) never changes the choice. A storage that throws, a missing key or a wrong shape is the first choice (all projects), with no error.
+- The list: "All projects" where offered, then "With a card on Home" in Home's order, then "Other projects, by name". The card names come from Home's own read each time it answers; off Home, while they are not known, the shell asks `/api/home` once per page shown, and never again once it has them. Until they are known, one list by name. ponytail: that read is heavy; upgrade: a flag on `/api/projects`.
+
 ### 8.0 Home (v0.5 slice 3, #107)
 - The page the studio opens on (`#/`, `#/home`): a card per project with a session in the past 30 days, its issues in flight, who is on each and what waits on you (§6, Home), and beside them what changed since the owner last looked (§6, Since you last looked). Live is at `#/live`.
 

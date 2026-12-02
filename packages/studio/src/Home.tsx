@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ageText, count, EXCLUDED_NOTE, issueHref, outsideNote, REFRESH_MS, STAGE_LABEL, titlesNote, Track, type BoardData, type BoardIssue } from './Factory.tsx';
 import { ago, DAY, day, modelLabel, usd } from './format.ts';
 import { dayOf, feedOf, hintOf, loadMark, saveMark, sinceClause, sinceOf, stalls, timeOf, whenOf, type Change } from './changes-view.ts';
 import { homeSentence, ranked, STATES } from './home-view.ts';
-import { Loading, PageHeader, Reading } from './kit.tsx';
+import { Loading, PageHeader, ProjectContext, Reading } from './kit.tsx';
 import type { Session } from './Live.tsx';
 import { agentName, sentence } from './live-cards.ts';
 import { doingOn, nowOn } from './now-on.ts';
@@ -22,7 +22,7 @@ export type HomeProject = {
 };
 export type HomeData = { projects: HomeProject[]; quiet: { name: string; last: number }[] };
 
-const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const modelOf = (tone: string) => (tone === 'other' ? '' : ` · ${tone[0]!.toUpperCase()}${tone.slice(1)}`);
 
 /** The page's link to the project's Factory: the Map or the board, for the milestone the card shows. */
@@ -194,6 +194,8 @@ export const HomeError = ({ message }: { message: string }) => <div className="e
  */
 export function Home({ now, sessions }: { now: number; sessions: readonly Session[] }) {
   const [data, setData] = useState<HomeData>();
+  const { setCards } = useContext(ProjectContext);
+  useEffect(() => data && setCards?.(data.projects.map((p) => p.name)), [data]); // the top bar's list puts these first
   const [error, setError] = useState<string>();
   const [mark, setMark] = useState(() => loadMark());
   const [shown, setShown] = useState<{ changes: Change[]; total: number; askedAt: number }>();
