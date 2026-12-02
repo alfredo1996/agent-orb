@@ -2,6 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
+import { ProjectSelect } from '../src/kit.tsx';
+import { groupProjects, pickerOf } from '../src/project-choice.ts';
 
 // The studio's frame, rendered to markup (#16): the top bar, its six views, the route in the hash. Effects do not run here, so the stream has not spoken: the empty states are what shows.
 const read = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
@@ -103,8 +105,23 @@ describe('the project picker in the top bar', () => {
     expect(options(at('#/ledger'))[0]).toEqual(['', true, 'All projects']);
   });
 
+  it('a link that holds all=1 with a project still reads that project on Factory, which never shows all', () => {
+    expect(options(at('#/factory?project=mobile-app&all=1'))).toEqual([['mobile-app', true, 'mobile-app']]);
+    expect(bar(at('#/factory?project=mobile-app&all=1'))).not.toContain('All projects');
+  });
+
   it('the issue page reads the project it shows', () => {
     expect(options(at('#/issue?project=mobile-app&issue=409'))).toEqual([['mobile-app', true, 'mobile-app']]);
+    expect(bar(at('#/issue?project=mobile-app&issue=409'))).not.toContain('All projects');
+  });
+
+  it('with the card names known the list is two groups, in order, names inside; the first group is the names Home gives', () => {
+    const groups = groupProjects(['mobile-app', 'docs-site', 'field-notes', 'checkout-api'], ['field-notes', 'mobile-app'], 'mobile-app');
+    const html = renderToStaticMarkup(createElement(ProjectSelect, { picker: pickerOf('factory', false, { all: false, single: 'mobile-app' }, ['mobile-app']), groups, onPick: () => {} }));
+    expect([...html.matchAll(/<optgroup label="([^"]*)">(.*?)<\/optgroup>/g)].map((m) => [m[1], [...m[2]!.matchAll(/<option value="([^"]*)"/g)].map((o) => o[1])])).toEqual([
+      ['With a card on Home', ['field-notes', 'mobile-app']],
+      ['Other projects, by name', ['checkout-api', 'docs-site']],
+    ]);
   });
 
   it('a stored choice is the one a page with none in its hash reads', () => {
