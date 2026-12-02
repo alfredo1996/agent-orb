@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Asof, ChecksSection, CostSection, count, FindingsSection, issueHref, REFRESH_MS, STAGE_LABEL, STAGES, type BoardStage, type FactoryPr, type IssueCost, type Save } from './Factory.tsx';
 import { usd, modelLabel } from './format.ts';
 import { Loading, Reading, useProject, type Said } from './kit.tsx';
+import { liveHref } from './project-choice.ts';
 
 // The issue page (v0.5 slice 2, #106; design/home-issue.html, the Issue and Missing data boards), from GET /api/issue: where one issue stands, in a sentence counted from its data and on a track of seven
 // stages with when each was reached; its story, one line per agent run, oldest first; and what the PR sheet had (the four checks, the findings, the cost and its budget). Read only: nothing here
@@ -68,7 +69,6 @@ export function missingNotes(d: IssueData): string[] {
   return notes;
 }
 
-const liveHref = (session: string, project: string) => `#/live?session=${encodeURIComponent(session)}&project=${encodeURIComponent(project)}`;
 const mapHref = (project: string, milestone: string) => `#/factory?${new URLSearchParams({ project, milestone, view: 'map' })}`;
 const initial = (who: string) => who[0]!.toUpperCase();
 

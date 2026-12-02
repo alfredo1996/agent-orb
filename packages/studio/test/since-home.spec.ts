@@ -62,7 +62,7 @@ describe('Caught up through Home', () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       urls.push(url);
-      return { ok: true, status: 200, json: async () => (url.startsWith('/api/home') ? { projects: [], quiet: [] } : { changes: [{ at: T0 - 60_000, kind: 'picked-up', project: 'mobile-app', issue: 415 }], total: 1 }) };
+      return { ok: true, status: 200, json: async () => (url.startsWith('/api/home') ? { projects: [], rest: [] } : { changes: [{ at: T0 - 60_000, kind: 'picked-up', project: 'mobile-app', issue: 415 }], total: 1 }) };
     });
     render();
     await vi.advanceTimersByTimeAsync(0);
@@ -82,7 +82,7 @@ describe('Caught up through Home', () => {
   it('asks the page and the card on one timer, and a stored mark is the first ask', async () => {
     vi.stubGlobal('localStorage', { getItem: () => String(T0 - 3_600_000), setItem: () => {} });
     const urls: string[] = [];
-    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), { ok: true, status: 200, json: async () => (url.startsWith('/api/home') ? { projects: [], quiet: [] } : { changes: [], total: 0 }) }));
+    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), { ok: true, status: 200, json: async () => (url.startsWith('/api/home') ? { projects: [], rest: [] } : { changes: [], total: 0 }) }));
     render();
     await vi.advanceTimersByTimeAsync(0);
     expect(urls.map((u) => u.split('?')[0])).toEqual(['/api/home', '/api/changes']);

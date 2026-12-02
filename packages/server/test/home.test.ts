@@ -67,7 +67,8 @@ type HomeProject = {
   name: string; last: number; milestone: string | null; content: string | null; counts: { merged: number; flight: number; queued: number; outside: number }; rows: HomeRow[]; readAt: number | null;
   notOnIssue: { count: number; sessions: { id: string; branch: string | null; at: number }[] }; month: string; goal: number | null; spent: number; costPartial: boolean;
 };
-type Home = { projects: HomeProject[]; quiet: { name: string; last: number }[] };
+type RestLine = { name: string; last: number; milestone?: string | null; queued?: number; readAt?: number | null; spent?: number; costPartial?: boolean };
+type Home = { projects: HomeProject[]; rest: RestLine[] };
 const home = async (tz = 'UTC'): Promise<Home> => (await app.inject({ url: `/api/home?tz=${tz}` })).json();
 const homeOf = async (name: string) => (await home()).projects.find((p) => p.name === name)!;
 const getJson = async (url: string) => (await app.inject({ url })).json();
@@ -113,37 +114,92 @@ describe('GET /api/home: the rows in flight', () => {
   });
 });
 
-describe('GET /api/home: which projects', () => {
-  it('a project whose last session is 31 days old is in the quiet list only; one 29 days old has a card', async () => {
-    await send(MILESTONE(), start(BILLING, 's-b', undefined, NOW - 31 * DAY), start(FIELD, 's-f', undefined, NOW - 29 * DAY));
+describe('GET /api/home: which projects get a card (#129)', () => {
+  const REST_KEYS = ['costPartial', 'last', 'milestone', 'name', 'queued', 'readAt', 'spent'];
+  /** A session that ran and ended: it counts for the 30 days and is not running. */
+  const ran = (project: Project, id: string, ts: number, branch?: string) => [start(project, id, branch, ts), end(project, id, ts + MIN)];
+
+  it('a project with a row in flight has a card, and one with nothing in flight and no session running is a line in rest', async () => {
+    await send(MILESTONE(), ran(BILLING, 's-b', NOW - 2 * DAY));
     const h = await home();
-    expect(h.projects.map((p) => p.name)).toEqual(['mobile-app', 'field-notes']);
-    expect(h.quiet).toEqual([{ name: 'billing-db', last: NOW - 31 * DAY }]);
+    expect(h.projects.map((p) => p.name)).toEqual(['mobile-app']);
+    expect(h.rest.map((p) => p.name)).toEqual(['billing-db']);
   });
 
-  it('a project is as recent as its newest session, and the cards are most recent first', async () => {
-    await send(start(FIELD, 's-f', undefined, NOW - 5 * DAY), start(MOBILE, 's-m', undefined, NOW - 2 * DAY), start(BILLING, 's-b', undefined, NOW - 9 * DAY));
-    expect((await home()).projects.map((p) => [p.name, p.last])).toEqual([['mobile-app', NOW - 2 * DAY], ['field-notes', NOW - 5 * DAY], ['billing-db', NOW - 9 * DAY]]);
-  });
-
-  it('the 30 days are counted from the last time a session was seen, not from when it started', async () => {
-    await send(start(BILLING, 's-b', undefined, NOW - 31 * DAY), write(BILLING, 's-b', NOW - DAY));
+  it('a project with no row and a session running now has a card; when that session ends it is in rest', async () => {
+    await send(start(FIELD, 's-f', 'main', NOW - 5 * MIN));
+    expect((await home()).projects.map((p) => p.name)).toEqual(['field-notes']);
+    await send(end(FIELD, 's-f', NOW - MIN));
     const h = await home();
-    expect(h.projects.map((p) => [p.name, p.last])).toEqual([['billing-db', NOW - DAY]]);
-    expect(h.quiet).toEqual([]);
+    expect(h.projects).toEqual([]);
+    expect(h.rest.map((p) => p.name)).toEqual(['field-notes']);
   });
 
-  it('exactly 30 days is a card, and a millisecond more is quiet', async () => {
-    await send(start(BILLING, 's-b', undefined, NOW - 30 * DAY), start(FIELD, 's-f', undefined, NOW - 30 * DAY - 1));
+  it("a session that ended in another project does not give this one a card", async () => {
+    await send(start(FIELD, 's-f', 'main', NOW - 5 * MIN), ran(BILLING, 's-b', NOW - DAY));
     const h = await home();
-    expect(h.projects.map((p) => p.name)).toEqual(['billing-db']);
-    expect(h.quiet).toEqual([{ name: 'field-notes', last: NOW - 30 * DAY - 1 }]);
+    expect(h.projects.map((p) => p.name)).toEqual(['field-notes']);
+    expect(h.rest.map((p) => p.name)).toEqual(['billing-db']);
   });
 
-  it('one project name on two hosts is one card, as recent as its newest session', async () => {
+  it("a recent project with nothing in flight is in rest with numbers only: milestone, queued count, read time, last session and this month's spend, and no rows", async () => {
+    // mobile-app's issues: all queued or merged (no session on them), so nothing is in flight
+    await send(
+      ran(MOBILE, 's-403', T0), read(MOBILE, NOW - 10 * MIN, [], issues(417, 419)), end(MOBILE, 's-415', NOW - 9 * MIN), spend(MOBILE, 's-403', NOW - 2 * DAY, 2.5),
+    );
+    const h = await home();
+    expect(h.projects).toEqual([]);
+    expect(h.rest).toEqual([{ name: 'mobile-app', last: NOW - 9 * MIN, milestone: M, queued: 2, readAt: NOW - 10 * MIN, spent: 2.5, costPartial: false }]);
+    expect(Object.keys(h.rest[0]!).toSorted()).toEqual(REST_KEYS);
+  });
+
+  it('projects are in name order whatever the session times, upper and lower case mixed; rest is newest first', async () => {
+    const zeta = { cwd: '/Users/a/Zeta', name: 'Zeta' }, alpha = { cwd: '/Users/a/alpha', name: 'alpha' }, Beta = { cwd: '/Users/a/Beta', name: 'Beta' };
+    await send(start(zeta, 's-z', 'main', NOW - 3 * MIN), start(alpha, 's-a', 'main', NOW - 9 * DAY), start(Beta, 's-b', 'main', NOW - 2 * DAY), ran(FIELD, 's-f', NOW - 5 * DAY), ran(BILLING, 's-bd', NOW - 2 * DAY), ran(MOBILE, 's-m', NOW - 9 * DAY));
+    const h = await home();
+    expect(h.projects.map((p) => p.name)).toEqual(['alpha', 'Beta', 'Zeta']);
+    expect(h.rest.map((p) => p.name)).toEqual(['billing-db', 'field-notes', 'mobile-app']);
+  });
+
+  it('rest is newest session first, not by name: the order by name would be a different one', async () => {
+    await send(ran(BILLING, 's-bd', NOW - 5 * DAY), ran(FIELD, 's-f', NOW - 2 * DAY), ran(MOBILE, 's-m', NOW - 3 * DAY));
+    expect((await home()).rest.map((p) => p.name)).toEqual(['field-notes', 'mobile-app', 'billing-db']);
+  });
+
+  it('two names that differ only by case stay in one order whatever the session times: the capital first', async () => {
+    const lower = { cwd: '/Users/a/app', name: 'app' }, upper = { cwd: '/Users/a/App', name: 'App' };
+    await send(start(lower, 's-l', 'main', NOW - 9 * MIN), start(upper, 's-u', 'main', NOW - 2 * MIN));
+    expect((await home()).projects.map((p) => p.name)).toEqual(['App', 'app']);
+    await send(start(lower, 's-l2', 'main', NOW - MIN)); // the other is now the newest: the order does not move
+    expect((await home()).projects.map((p) => p.name)).toEqual(['App', 'app']);
+  });
+
+  it('a project as recent as its newest session is a line with that time, and one project on two hosts is one line', async () => {
     const laptop = { ...MOBILE, cwd: '/home/b/mobile-app' };
-    await send(start(MOBILE, 's-a', undefined, NOW - 3 * DAY), start(laptop, 's-b', undefined, NOW - DAY, undefined, 'laptop'));
-    expect((await home()).projects.map((p) => [p.name, p.last])).toEqual([['mobile-app', NOW - DAY]]);
+    await send(ran(MOBILE, 's-a', NOW - 3 * DAY), ran(laptop, 's-b', NOW - DAY));
+    expect((await home()).rest.map((p) => [p.name, p.last])).toEqual([['mobile-app', NOW - DAY + MIN]]);
+  });
+
+  it('a project with no session in 30 days is in rest with its name and time only, after the recent ones, and its board is not read', async () => {
+    await send(MILESTONE(), ran(BILLING, 's-b', NOW - 31 * DAY), ran(FIELD, 's-f', NOW - 29 * DAY), spend(BILLING, 's-b', NOW - 40 * DAY, 1));
+    const h = await home();
+    expect(h.projects.map((p) => p.name)).toEqual(['mobile-app']);
+    expect(h.rest.map((p) => p.name)).toEqual(['field-notes', 'billing-db']);
+    expect(h.rest[1]).toEqual({ name: 'billing-db', last: NOW - 31 * DAY + MIN });
+  });
+
+  it('the 30 days are counted from the last time a session was seen, and exactly 30 days is recent, a millisecond more is not', async () => {
+    await send(ran(BILLING, 's-b', NOW - 40 * DAY), write(BILLING, 's-b', NOW - DAY), start(FIELD, 's-f', undefined, NOW - 30 * DAY), end(FIELD, 's-f', NOW - 30 * DAY), start(MOBILE, 's-m', undefined, NOW - 30 * DAY - 1 - MIN), end(MOBILE, 's-m', NOW - 30 * DAY - 1));
+    const rest = (await home()).rest;
+    expect(rest.map((p) => [p.name, 'queued' in p])).toEqual([['billing-db', true], ['field-notes', true], ['mobile-app', false]]);
+  });
+
+  it('a line in rest carries no issue title, an excluded project included', async () => {
+    await send(ran(FIELD, 's-86', NOW - DAY), read(FIELD, NOW - MIN, [], [{ number: 86 }, { number: 87 }]), ran(MOBILE, 's-415', NOW - 2 * DAY), read(MOBILE, NOW - MIN, [], issues(415, 417)));
+    for (const p of (await home()).rest) {
+      expect(Object.keys(p).toSorted()).toEqual(REST_KEYS);
+      expect(JSON.stringify(p)).not.toContain('Issue 41');
+    }
   });
 
   it('a project with no milestone has no milestone and lists its issues in flight', async () => {

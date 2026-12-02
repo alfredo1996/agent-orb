@@ -19,7 +19,7 @@ const project = (name: string, rows: HomeRow[]): HomeProject => ({
   name, last: NOW - MIN, milestone: 'v2.3 Offline', content: 'full', counts: { merged: 0, flight: rows.length, queued: 0, outside: 0 }, rows, readAt: NOW - 2 * MIN,
   notOnIssue: { count: 0, sessions: [] }, month: '2026-11', goal: null, spent: 0, costPartial: false,
 });
-const DATA: HomeData = { projects: [project('mobile-app', [row(415, { sessions: [{ id: 's-415', at: NOW }], sessionCount: 1 })]), project('field-notes', [row(84, { title: 'Export notes as Markdown' })])], quiet: [] };
+const DATA: HomeData = { projects: [project('mobile-app', [row(415, { sessions: [{ id: 's-415', at: NOW }], sessionCount: 1 })]), project('field-notes', [row(84, { title: 'Export notes as Markdown' })])], rest: [] };
 const agent = (id: string, over: Partial<Agent> = {}): Agent => ({ id, type: id, depth: 1, state: 'working', startedAt: NOW - 30 * MIN, lastTs: NOW - MIN, tasks: [], tokens: 0, cost: 0, skills: [], calls: 0, failed: 0, ...over });
 const live = (id: string, projectName: string, agents: Agent[], over: Partial<Session> = {}): Session => ({ id, project: projectName, host: 'mbp', startedAt: NOW - 30 * MIN, lastTs: NOW - MIN, tokens: 0, cost: 0, costPartial: false, agents, ...over });
 const stalledAt = (since: number) => live('s-415', 'mobile-app', [agent('implementer', { state: 'stalled', stalledSince: since, tool: { name: 'Bash', id: 't1', since: since - MIN, waiting: false } })]);

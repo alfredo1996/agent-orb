@@ -86,6 +86,7 @@ function useProjectList(view: View) {
 /**
  * The names of the projects with a card on Home, for the picker's first group. Home reports them each time its read answers; off Home this asks until it has an answer, and then never again.
  * ponytail: one heavy /api/home read per page shown off Home until the names are known (one per studio load once they are). Upgrade: a flag on /api/projects, once the server keeps Home's answer per project. A failed read leaves the flat list.
+ * Since #129 the cards change whenever a session starts or ends, so off Home the first group is as old as the last read (kept on 2 Dec, owner, #128). Upgrade: ask again on each page change, or the same flag on /api/projects.
  */
 function useCards(view: View) {
   const [cards, setCards] = useState<string[]>();
